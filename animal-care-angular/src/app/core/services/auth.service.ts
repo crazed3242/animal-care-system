@@ -47,6 +47,7 @@ async function appendAuthLog(
     message: string;
     entities: { collection: string; docId: string }[];
     errorReason?: string;
+    retryCount?: number;
   }
 ): Promise<void> {
   if (!db) return;
@@ -230,9 +231,24 @@ export class AuthService {
 
     const userRef = doc(db, USERS_COLLECTION, newUser.id);
     const emailRef = doc(db, EMAIL_INDEX_COLLECTION, emailKey(normalizedEmail));
+    const emailSlug = emailKey(normalizedEmail);
+
+    const logRegisterRollback = (errorReason: string, retryCount = 0) => {
+      void appendAuthLog(db, {
+        type: 'USER_REGISTER',
+        outcome: 'ROLLED_BACK',
+        actorId: newUser.id,
+        actorName: newUser.name,
+        message: `Registration aborted for ${normalizedEmail}`,
+        entities: [{ collection: EMAIL_INDEX_COLLECTION, docId: emailSlug }],
+        errorReason,
+        retryCount
+      });
+    };
 
     // Fast path: duplicates must be detected by email even if `user_emails` is missing (legacy data).
     if (this.usersSignal().some(u => normalizeEmail(u.email) === normalizedEmail)) {
+      logRegisterRollback(DUPLICATE_EMAIL_MSG);
       return { success: false, error: DUPLICATE_EMAIL_MSG };
     }
 
@@ -245,15 +261,18 @@ export class AuthService {
         FIRESTORE_TIMEOUT_MS
       );
       if (claimedSnap.exists() || !usersSnap.empty) {
+        logRegisterRollback(DUPLICATE_EMAIL_MSG);
         return { success: false, error: DUPLICATE_EMAIL_MSG };
       }
     } catch {
       // Offline / timeout: fall through; transaction still enforces sentinel uniqueness.
     }
 
+    let registerAttempts = 0;
     try {
       await withTimeout(
         runTransaction(db, async tx => {
+          registerAttempts++;
           const taken = await tx.get(emailRef);
           if (taken.exists()) {
             throw new Error(DUPLICATE_EMAIL_MSG);
@@ -267,6 +286,7 @@ export class AuthService {
       this.currentUserSignal.set(newUser);
       storageSet(CURRENT_USER_KEY, JSON.stringify(newUser));
 
+      const registerRetries = Math.max(0, registerAttempts - 1);
       void appendAuthLog(db, {
         type: 'USER_REGISTER',
         outcome: 'COMMITTED',
@@ -275,22 +295,15 @@ export class AuthService {
         message: `Registered new user ${normalizedEmail}`,
         entities: [
           { collection: USERS_COLLECTION, docId: newUser.id },
-          { collection: EMAIL_INDEX_COLLECTION, docId: emailKey(normalizedEmail) }
-        ]
+          { collection: EMAIL_INDEX_COLLECTION, docId: emailSlug }
+        ],
+        retryCount: registerRetries
       });
 
       return { success: true };
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'Registration failed.';
-      void appendAuthLog(db, {
-        type: 'USER_REGISTER',
-        outcome: 'ROLLED_BACK',
-        actorId: newUser.id,
-        actorName: newUser.name,
-        message: `Registration aborted for ${normalizedEmail}`,
-        entities: [{ collection: EMAIL_INDEX_COLLECTION, docId: emailKey(normalizedEmail) }],
-        errorReason: reason
-      });
+      logRegisterRollback(reason, Math.max(0, registerAttempts - 1));
       console.error('[AuthService] register failed', err);
       return { success: false, error: getFirestoreErrorMessage(err, reason || 'Registration failed. Please try again.') };
     }

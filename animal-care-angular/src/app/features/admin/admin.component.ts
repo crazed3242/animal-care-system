@@ -372,6 +372,9 @@ import { RouterLink } from '@angular/router';
                       <div class="admin-post-header">
                         <span class="badge badge-{{ post.type }}">{{ post.type }}</span>
                         <span class="badge badge-archived">Archived</span>
+                        @if (post.type === 'event' && post.eventStatus === 'proposed') {
+                          <span class="badge badge-event-proposed">Pending approval</span>
+                        }
                       </div>
                       <p class="admin-post-desc">{{ post.description }}</p>
                       <div class="admin-post-meta">
@@ -789,9 +792,10 @@ import { RouterLink } from '@angular/router';
               </div>
             </div>
             <div class="admin-filters">
-              <button class="btn btn-sm" [class.btn-primary]="txOutcomeFilter() === 'all'" [class.btn-outline]="txOutcomeFilter() !== 'all'" (click)="txOutcomeFilter.set('all')">All</button>
-              <button class="btn btn-sm" [class.btn-primary]="txOutcomeFilter() === 'COMMITTED'" [class.btn-outline]="txOutcomeFilter() !== 'COMMITTED'" (click)="txOutcomeFilter.set('COMMITTED')">Committed</button>
-              <button class="btn btn-sm" [class.btn-primary]="txOutcomeFilter() === 'ROLLED_BACK'" [class.btn-outline]="txOutcomeFilter() !== 'ROLLED_BACK'" (click)="txOutcomeFilter.set('ROLLED_BACK')">Rolled back</button>
+              <button class="btn btn-sm" [class.btn-primary]="txOutcomeFilter() === 'all'" [class.btn-outline]="txOutcomeFilter() !== 'all'" (click)="setTxFilter('all')">All</button>
+              <button class="btn btn-sm" [class.btn-primary]="txOutcomeFilter() === 'COMMITTED'" [class.btn-outline]="txOutcomeFilter() !== 'COMMITTED'" (click)="setTxFilter('COMMITTED')">Committed</button>
+              <button class="btn btn-sm" [class.btn-primary]="txOutcomeFilter() === 'ROLLED_BACK'" [class.btn-outline]="txOutcomeFilter() !== 'ROLLED_BACK'" (click)="setTxFilter('ROLLED_BACK')">Rolled back</button>
+              <button class="btn btn-sm" [class.btn-primary]="txOutcomeFilter() === 'retries'" [class.btn-outline]="txOutcomeFilter() !== 'retries'" (click)="setTxFilter('retries')">Isolation (↺)</button>
             </div>
             <div class="tx-table card">
               <div class="tx-row tx-head">
@@ -1685,7 +1689,7 @@ export class AdminComponent {
   postSearchQuery = signal('');
   reservationFilter = signal<string>('all');
   adoptionListingFilter = signal<'all' | ReservationStatus>('all');
-  txOutcomeFilter = signal<'all' | 'COMMITTED' | 'ROLLED_BACK'>('all');
+  txOutcomeFilter = signal<'all' | 'COMMITTED' | 'ROLLED_BACK' | 'retries'>('all');
   eventFilter = signal<'all' | 'proposed' | 'approved' | 'rejected'>('proposed');
 
   totalPosts = computed(() => this.postService.posts().length);
@@ -1694,8 +1698,12 @@ export class AdminComponent {
   rescueCount = computed(() => this.postService.posts().filter(p => p.type === 'rescue').length);
   adoptionCount = computed(() => this.postService.posts().filter(p => p.type === 'adoption').length);
   eventCount = computed(() => this.postService.posts().filter(p => p.type === 'event').length);
+  private activeEventPosts = computed(() =>
+    this.postService.posts().filter(p => p.type === 'event' && !isPostArchived(p))
+  );
+
   pendingEventCount = computed(() =>
-    this.postService.posts().filter(p => p.type === 'event' && p.eventStatus === 'proposed').length
+    this.activeEventPosts().filter(p => p.eventStatus === 'proposed').length
   );
   resolvedCount = computed(() => this.postService.posts().filter(p => p.resolved && !isPostArchived(p)).length);
   archivedCount = computed(() => this.postService.posts().filter(p => isPostArchived(p)).length);
@@ -1745,7 +1753,7 @@ export class AdminComponent {
 
   filteredEvents = computed(() => {
     const f = this.eventFilter();
-    const events = this.postService.posts().filter(p => p.type === 'event' && !isPostArchived(p));
+    const events = this.activeEventPosts();
     const filtered = f === 'all' ? events : events.filter(p => p.eventStatus === f);
     return [...filtered].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   });
@@ -1778,7 +1786,9 @@ export class AdminComponent {
   filteredLogs = computed(() => {
     const f = this.txOutcomeFilter();
     const logs = this.transactionService.logs();
-    return f === 'all' ? logs : logs.filter(l => l.outcome === f);
+    if (f === 'all') return logs;
+    if (f === 'retries') return logs.filter(l => (l.retryCount ?? 0) > 0);
+    return logs.filter(l => l.outcome === f);
   });
 
   committedCount = computed(() =>
@@ -1809,6 +1819,10 @@ export class AdminComponent {
 
   clearPostSearch(): void {
     this.postSearchQuery.set('');
+  }
+
+  setTxFilter(filter: 'all' | 'COMMITTED' | 'ROLLED_BACK' | 'retries'): void {
+    this.txOutcomeFilter.set(filter);
   }
 
   private postMatchesSearch(post: Post, query: string): boolean {

@@ -230,7 +230,7 @@ export class TransactionService {
       return { success: true, data: result, retries: attempt - 1 };
     } catch (err) {
       const reason = errorMessage(err);
-      await this.appendLog({
+      void this.appendLog({
         type: 'RESERVATION_CREATE',
         outcome: 'ROLLED_BACK',
         message: `Reservation rejected for post ${req.postId}`,
@@ -304,7 +304,7 @@ export class TransactionService {
       return { success: true, retries: attempt - 1 };
     } catch (err) {
       const reason = errorMessage(err);
-      await this.appendLog({
+      void this.appendLog({
         type: 'RESERVATION_CANCEL',
         outcome: 'ROLLED_BACK',
         message: `Cancel failed for reservation ${reservationId}`,
@@ -399,7 +399,7 @@ export class TransactionService {
       return { success: true, retries: attempt - 1 };
     } catch (err) {
       const reason = errorMessage(err);
-      await this.appendLog({
+      void this.appendLog({
         type: decision === 'approved' ? 'RESERVATION_APPROVE' : 'RESERVATION_REJECT',
         outcome: 'ROLLED_BACK',
         message: `Decision failed for reservation ${reservationId}`,
