@@ -8,7 +8,7 @@ import { PostCardComponent } from '../../shared/post-card/post-card.component';
 import { NavbarComponent } from '../../shared/navbar/navbar.component';
 import { Post, PostType } from '../../core/models/post.model';
 import { navigateToMessageFromPost } from '../../core/utils/message-navigation';
-import { isPostVisibleToViewer } from '../../core/utils/post-visibility';
+import { isPostActive } from '../../core/utils/post-visibility';
 
 @Component({
   selector: 'app-feed',
@@ -74,7 +74,7 @@ import { isPostVisibleToViewer } from '../../core/utils/post-visibility';
             <app-post-card
               [post]="post"
               (resolve)="onResolve($event)"
-              (delete)="onDelete($event)"
+              (archive)="onArchive($event)"
               (message)="onMessage($event)"
               (deleteComment)="onDeleteComment($event)"
               (addComment)="onAddComment($event)"
@@ -235,9 +235,8 @@ export class FeedComponent {
   searchQuery = signal('');
 
   filteredPosts = computed(() => {
-    const me = this.authService.currentUser();
-    const viewer = { viewerId: me?.id, isAdmin: this.authService.isAdmin() };
-    const posts = this.postService.posts().filter(p => isPostVisibleToViewer(p, viewer));
+    const viewer = this.authService.getPostViewerContext();
+    const posts = this.postService.posts().filter(p => isPostActive(p, viewer));
     const f = this.filter();
     const q = this.searchQuery().trim().toLowerCase();
     const typeFiltered = f === 'all' ? posts : posts.filter(p => p.type === f);
@@ -277,9 +276,9 @@ export class FeedComponent {
     }
   }
 
-  onDelete(postId: string): void {
-    if (confirm('Are you sure you want to delete this post?')) {
-      this.postService.deletePost(postId);
+  onArchive(postId: string): void {
+    if (confirm('Archive this post? It will be hidden from feeds but you can restore it from Archives.')) {
+      this.postService.archivePost(postId);
     }
   }
 

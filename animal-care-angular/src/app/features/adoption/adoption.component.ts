@@ -7,6 +7,8 @@ import { PostCardComponent } from '../../shared/post-card/post-card.component';
 import { NavbarComponent } from '../../shared/navbar/navbar.component';
 import { Post } from '../../core/models/post.model';
 import { navigateToMessageFromPost } from '../../core/utils/message-navigation';
+import { isPostActive } from '../../core/utils/post-visibility';
+import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-adoption',
@@ -28,7 +30,7 @@ import { navigateToMessageFromPost } from '../../core/utils/message-navigation';
           <app-post-card
             [post]="post"
             (resolve)="onResolve($event)"
-            (delete)="onDelete($event)"
+            (archive)="onArchive($event)"
             (message)="onMessage($event)"
             (deleteComment)="onDeleteComment($event)"
             (addComment)="onAddComment($event)"
@@ -102,11 +104,14 @@ export class AdoptionComponent {
   postService = inject(PostService);
   commentService = inject(CommentService);
   messageService = inject(MessageService);
+  authService = inject(AuthService);
   private router = inject(Router);
 
   filteredPosts = computed(() => {
+    const viewer = this.authService.getPostViewerContext();
     return this.postService.posts()
       .filter(p => p.type === 'adoption')
+      .filter(p => isPostActive(p, viewer))
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   });
 
@@ -117,9 +122,9 @@ export class AdoptionComponent {
     }
   }
 
-  onDelete(postId: string): void {
-    if (confirm('Are you sure you want to delete this post?')) {
-      this.postService.deletePost(postId);
+  onArchive(postId: string): void {
+    if (confirm('Archive this post? It will be hidden from feeds but you can restore it from Archives.')) {
+      this.postService.archivePost(postId);
     }
   }
 

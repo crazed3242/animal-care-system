@@ -9,7 +9,7 @@ import {
 import type { Unsubscribe } from 'firebase/firestore';
 import { getDb } from '../firebase/firebase';
 import { AuthService } from './auth.service';
-import { Post } from '../models/post.model';
+import { Post, isPostArchived } from '../models/post.model';
 import {
   Reservation,
   ReservationState,
@@ -169,6 +169,10 @@ export class TransactionService {
         // CONSISTENCY rules (validated inside the transaction)
         if (post.type !== 'adoption') throw new TxError('Only adoption posts can be reserved.');
         if (post.userId === user.id) throw new TxError('You cannot reserve your own post.');
+        if (isPostArchived(post)) throw new TxError('This listing has been archived.');
+        if (this.authService.isAuthorArchived(post.userId)) {
+          throw new TxError('This listing owner\'s account is no longer active.');
+        }
         if (post.resolved) throw new TxError('This post has been closed by the owner.');
         if (post.reservationStatus === 'reserved' && post.reservedBy !== user.id) {
           throw new TxError('Pet is already reserved by another adopter.');

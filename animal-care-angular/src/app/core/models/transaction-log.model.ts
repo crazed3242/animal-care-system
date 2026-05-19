@@ -1,7 +1,11 @@
 export type TransactionType =
   | 'USER_REGISTER'
+  | 'USER_ARCHIVE'
+  | 'USER_RESTORE'
   | 'POST_CREATE'
   | 'POST_DELETE'
+  | 'POST_ARCHIVE'
+  | 'POST_RESTORE'
   | 'POST_RESOLVE'
   | 'RESERVATION_CREATE'
   | 'RESERVATION_CANCEL'

@@ -2,12 +2,21 @@ import { inject } from '@angular/core';
 import { Router, CanActivateFn } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 
+function blockArchivedUser(authService: AuthService, router: Router): boolean {
+  if (authService.isCurrentUserArchived()) {
+    authService.logout();
+    router.navigate(['/login']);
+    return false;
+  }
+  return true;
+}
+
 export const authGuard: CanActivateFn = () => {
   const authService = inject(AuthService);
   const router = inject(Router);
 
   if (authService.isLoggedIn()) {
-    return true;
+    return blockArchivedUser(authService, router);
   }
 
   router.navigate(['/login']);
@@ -36,7 +45,7 @@ export const userGuard: CanActivateFn = () => {
   const router = inject(Router);
 
   if (authService.isUser()) {
-    return true;
+    return blockArchivedUser(authService, router);
   }
 
   if (authService.isAdmin()) {

@@ -128,6 +128,10 @@ export class MessageService {
       return { success: false, error: 'Message cannot be empty' };
     }
 
+    if (this.authService.isAuthorArchived(receiverId)) {
+      return { success: false, error: 'This account is no longer active.' };
+    }
+
     const receiverProfile = this.authService.getUserProfile(receiverId);
     if (!receiverProfile) return { success: false, error: 'Receiver not found' };
 

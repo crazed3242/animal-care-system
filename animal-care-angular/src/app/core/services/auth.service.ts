@@ -1,6 +1,7 @@
 import { Injectable, signal, computed, Injector, inject } from '@angular/core';
 import {
   collection,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -11,10 +12,12 @@ import {
   updateDoc,
   where
 } from 'firebase/firestore';
-import { User, UserProfile } from '../models/user.model';
+import { User, UserProfile, isUserArchived } from '../models/user.model';
+import type { PostViewerContext } from '../utils/post-visibility';
 import { storageGet, storageSet, storageRemove } from '../utils/storage';
 import { getDb } from '../firebase/firebase';
 import { PostService } from './post.service';
+import { isPostArchived } from '../models/post.model';
 
 const ADMIN_EMAIL = 'johndanielmabayo@gmail.com';
 const ADMIN_PASSWORD = 'mabayo3242';
@@ -37,7 +40,7 @@ function emailKey(email: string): string {
 async function appendAuthLog(
   db: ReturnType<typeof getDb>,
   entry: {
-    type: 'USER_REGISTER';
+    type: 'USER_REGISTER' | 'USER_ARCHIVE' | 'USER_RESTORE';
     outcome: 'COMMITTED' | 'ROLLED_BACK';
     actorId: string;
     actorName: string;
@@ -74,9 +77,14 @@ export class AuthService {
   private currentUserSignal = signal<User | null>(null);
 
   readonly currentUser = this.currentUserSignal.asReadonly();
+  readonly users = this.usersSignal.asReadonly();
   readonly isLoggedIn = computed(() => this.currentUserSignal() !== null);
   readonly isAdmin = computed(() => this.currentUserSignal()?.role === 'admin');
   readonly isUser = computed(() => this.currentUserSignal()?.role === 'user');
+  readonly isCurrentUserArchived = computed(() => {
+    const user = this.currentUserSignal();
+    return user ? isUserArchived(user) : false;
+  });
 
   constructor() {
     this.loadCurrentUser();
@@ -99,7 +107,9 @@ export class AuthService {
       const current = this.currentUserSignal();
       if (current) {
         const refreshed = users.find(u => u.id === current.id);
-        if (refreshed) {
+        if (!refreshed || isUserArchived(refreshed)) {
+          this.logout();
+        } else {
           this.currentUserSignal.set(refreshed);
           storageSet(CURRENT_USER_KEY, JSON.stringify(refreshed));
         }
@@ -134,7 +144,12 @@ export class AuthService {
     const stored = storageGet(CURRENT_USER_KEY);
     if (stored) {
       try {
-        this.currentUserSignal.set(JSON.parse(stored));
+        const user = JSON.parse(stored) as User;
+        if (isUserArchived(user)) {
+          storageRemove(CURRENT_USER_KEY);
+        } else {
+          this.currentUserSignal.set(user);
+        }
       } catch {
         storageRemove(CURRENT_USER_KEY);
       }
@@ -157,6 +172,12 @@ export class AuthService {
         return { success: false, error: 'Invalid email or password' };
       }
       const user = snapshot.docs[0].data() as User;
+      if (isUserArchived(user)) {
+        return {
+          success: false,
+          error: 'This account has been deactivated. Contact support if you believe this is an error.'
+        };
+      }
       this.currentUserSignal.set(user);
       storageSet(CURRENT_USER_KEY, JSON.stringify(user));
       return { success: true };
@@ -280,13 +301,27 @@ export class AuthService {
     storageRemove(CURRENT_USER_KEY);
   }
 
-  getUserProfile(userId: string): UserProfile | null {
-    const user = this.usersSignal().find(u => u.id === userId);
-    if (!user) return null;
+  getUserById(userId: string): User | undefined {
+    return this.usersSignal().find(u => u.id === userId);
+  }
 
+  isAuthorArchived(userId: string): boolean {
+    const user = this.getUserById(userId);
+    return user ? isUserArchived(user) : false;
+  }
+
+  getPostViewerContext(): PostViewerContext {
+    const me = this.currentUserSignal();
+    return {
+      viewerId: me?.id,
+      isAdmin: me?.role === 'admin',
+      isAuthorArchived: (id) => this.isAuthorArchived(id)
+    };
+  }
+
+  private toUserProfile(user: User): UserProfile {
     const posts = this.postService.posts();
-    const postCount = posts.filter(p => p.userId === userId).length;
-
+    const postCount = posts.filter(p => p.userId === user.id && !isPostArchived(p)).length;
     return {
       id: user.id,
       name: user.name,
@@ -294,29 +329,126 @@ export class AuthService {
       avatarUrl: user.avatarUrl,
       role: user.role,
       createdAt: user.createdAt,
-      postCount
+      postCount,
+      archived: user.archived,
+      archivedAt: user.archivedAt,
+      archiveReason: user.archiveReason
     };
   }
 
+  getUserProfile(userId: string): UserProfile | null {
+    const user = this.getUserById(userId);
+    if (!user) return null;
+
+    const viewer = this.currentUserSignal();
+    if (isUserArchived(user) && viewer?.role !== 'admin') {
+      return null;
+    }
+
+    return this.toUserProfile(user);
+  }
+
   getAllUsers(): UserProfile[] {
-    const users = this.usersSignal();
     const posts = this.postService.posts();
-    return users
-      .filter(u => u.role === 'user')
-      .map(u => ({
-        id: u.id,
-        name: u.name,
-        email: u.email,
-        avatarUrl: u.avatarUrl,
-        role: u.role,
-        createdAt: u.createdAt,
-        postCount: posts.filter(p => p.userId === u.id).length
-      }));
+    return this.usersSignal()
+      .filter(u => u.role === 'user' && !isUserArchived(u))
+      .map(u => this.toUserProfile(u));
+  }
+
+  getArchivedUsers(): UserProfile[] {
+    return this.usersSignal()
+      .filter(u => u.role === 'user' && isUserArchived(u))
+      .map(u => this.toUserProfile(u));
+  }
+
+  /**
+   * Admin-only: deactivate a user account (blocks login, hides their posts).
+   */
+  archiveUser(userId: string, reason?: string): { success: boolean; error?: string } {
+    const admin = this.currentUserSignal();
+    if (!admin) return { success: false, error: 'Not logged in' };
+    if (admin.role !== 'admin') return { success: false, error: 'Admins only' };
+
+    const target = this.getUserById(userId);
+    if (!target) return { success: false, error: 'User not found' };
+    if (target.role === 'admin') return { success: false, error: 'Cannot archive admin accounts' };
+    if (isUserArchived(target)) return { success: false, error: 'User is already archived' };
+
+    const db = getDb();
+    if (!db) return { success: false, error: 'Offline' };
+
+    const now = new Date().toISOString();
+    const patch: Partial<User> = {
+      archived: true,
+      archivedAt: now,
+      archivedBy: admin.id
+    };
+    if (reason?.trim()) {
+      patch.archiveReason = reason.trim();
+    }
+
+    void (async () => {
+      try {
+        await updateDoc(doc(db, USERS_COLLECTION, userId), patch);
+        void appendAuthLog(db, {
+          type: 'USER_ARCHIVE',
+          outcome: 'COMMITTED',
+          actorId: admin.id,
+          actorName: admin.name,
+          message: `Archived user ${target.email} (${userId})`,
+          entities: [{ collection: USERS_COLLECTION, docId: userId }]
+        });
+      } catch (err) {
+        console.error('[AuthService] archiveUser failed', err);
+      }
+    })();
+
+    return { success: true };
+  }
+
+  /**
+   * Admin-only: restore a deactivated user account.
+   */
+  restoreUser(userId: string): { success: boolean; error?: string } {
+    const admin = this.currentUserSignal();
+    if (!admin) return { success: false, error: 'Not logged in' };
+    if (admin.role !== 'admin') return { success: false, error: 'Admins only' };
+
+    const target = this.getUserById(userId);
+    if (!target) return { success: false, error: 'User not found' };
+    if (!isUserArchived(target)) return { success: false, error: 'User is not archived' };
+
+    const db = getDb();
+    if (!db) return { success: false, error: 'Offline' };
+
+    void (async () => {
+      try {
+        await updateDoc(doc(db, USERS_COLLECTION, userId), {
+          archived: false,
+          archivedAt: deleteField(),
+          archivedBy: deleteField(),
+          archiveReason: deleteField()
+        });
+        void appendAuthLog(db, {
+          type: 'USER_RESTORE',
+          outcome: 'COMMITTED',
+          actorId: admin.id,
+          actorName: admin.name,
+          message: `Restored user ${target.email} (${userId})`,
+          entities: [{ collection: USERS_COLLECTION, docId: userId }]
+        });
+      } catch (err) {
+        console.error('[AuthService] restoreUser failed', err);
+      }
+    })();
+
+    return { success: true };
   }
 
   updateProfile(updates: Partial<Pick<User, 'name'>>): { success: boolean; error?: string } {
     const user = this.currentUserSignal();
     if (!user) return { success: false, error: 'Not logged in' };
+    if (isUserArchived(user)) return { success: false, error: 'Account is deactivated' };
     if (!updates.name?.trim()) return { success: false, error: 'Name is required' };
 
     const db = getDb();
@@ -345,8 +477,12 @@ export class AuthService {
       const snap = await getDoc(doc(db, USERS_COLLECTION, user.id));
       if (snap.exists()) {
         const fresh = snap.data() as User;
-        this.currentUserSignal.set(fresh);
-        storageSet(CURRENT_USER_KEY, JSON.stringify(fresh));
+        if (isUserArchived(fresh)) {
+          this.logout();
+        } else {
+          this.currentUserSignal.set(fresh);
+          storageSet(CURRENT_USER_KEY, JSON.stringify(fresh));
+        }
       }
     } catch (err) {
       console.error('[AuthService] refreshCurrentUser failed', err);

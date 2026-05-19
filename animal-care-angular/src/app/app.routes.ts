@@ -73,6 +73,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/profile/profile.component').then(m => m.ProfileComponent)
   },
   {
+    path: 'archives',
+    canActivate: [userGuard],
+    loadComponent: () => import('./features/archives/archives.component').then(m => m.ArchivesComponent)
+  },
+  {
     path: 'admin',
     canActivate: [adminGuard],
     loadComponent: () => import('./features/admin/admin.component').then(m => m.AdminComponent)

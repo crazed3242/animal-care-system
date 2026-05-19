@@ -1,7 +1,7 @@
 import { Component, Input, Output, EventEmitter, inject, signal, computed } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { Post, getPostImageUrls } from '../../core/models/post.model';
+import { Post, getPostImageUrls, isPostArchived } from '../../core/models/post.model';
 import { Reservation } from '../../core/models/reservation.model';
 import { AuthService } from '../../core/services/auth.service';
 import { CommentService } from '../../core/services/comment.service';
@@ -28,6 +28,9 @@ import { DatePipe } from '@angular/common';
           <span class="badge badge-{{ post.type }}">{{ post.type }}</span>
           @if (post.urgencyLevel) {
             <span class="badge badge-urgency-{{ post.urgencyLevel }}">{{ post.urgencyLevel }} urgency</span>
+          }
+          @if (isArchived()) {
+            <span class="badge badge-archived">Archived</span>
           }
           @if (post.resolved) {
             <span class="badge badge-resolved">Resolved</span>
@@ -131,15 +134,22 @@ import { DatePipe } from '@angular/common';
       </div>
 
       <div class="post-actions">
-        @if (authService.currentUser()?.id === post.userId) {
-          <button class="btn btn-ghost btn-sm" (click)="resolve.emit(post.id)">
-            {{ post.resolved ? 'Unresolve' : 'Resolve' }}
-          </button>
-          <button class="btn btn-ghost btn-sm" (click)="delete.emit(post.id)" style="color: var(--danger);">
-            Delete
+        @if (archiveMode && canRestore()) {
+          <button class="btn btn-primary btn-sm" (click)="restore.emit(post.id)">
+            Restore
           </button>
         }
-        @if (authService.currentUser()?.id !== post.userId) {
+        @if (!archiveMode && authService.currentUser()?.id === post.userId) {
+          @if (!isArchived()) {
+            <button class="btn btn-ghost btn-sm" (click)="resolve.emit(post.id)">
+              {{ post.resolved ? 'Unresolve' : 'Resolve' }}
+            </button>
+            <button class="btn btn-ghost btn-sm" (click)="archive.emit(post.id)" style="color: var(--text-muted);">
+              Archive
+            </button>
+          }
+        }
+        @if (!archiveMode && authService.currentUser()?.id !== post.userId && !authService.isAuthorArchived(post.userId)) {
           <button class="btn btn-ghost btn-sm" (click)="message.emit(post)" title="Send a private message to the listing owner">
             Message
           </button>
@@ -154,7 +164,7 @@ import { DatePipe } from '@angular/common';
             </button>
           }
         }
-        @if (post.type === 'event' && post.eventStatus === 'proposed' && authService.isAdmin()) {
+        @if (!archiveMode && !isArchived() && post.type === 'event' && post.eventStatus === 'proposed' && authService.isAdmin()) {
           <button class="btn btn-primary btn-sm" (click)="approveEvent.emit(post.id)">
             Approve
           </button>
@@ -176,7 +186,7 @@ import { DatePipe } from '@angular/common';
         </div>
       }
 
-      @if (post.type === 'adoption') {
+      @if (post.type === 'adoption' && !archiveMode && !isArchived()) {
         <div class="reservation-panel">
           @if (!isOwner() && authService.currentUser()) {
             <p class="adoption-help">
@@ -268,16 +278,18 @@ import { DatePipe } from '@angular/common';
               <p class="no-comments">No comments yet. Be the first!</p>
             }
           </div>
-          <div class="comment-form">
-            <input
-              type="text"
-              class="input-field"
-              placeholder="Write a comment..."
-              [(ngModel)]="newComment"
-              (keyup.enter)="submitComment()"
-            />
-            <button class="btn btn-primary btn-sm" (click)="submitComment()" [disabled]="!newComment.trim()">Post</button>
-          </div>
+          @if (!archiveMode && !isArchived()) {
+            <div class="comment-form">
+              <input
+                type="text"
+                class="input-field"
+                placeholder="Write a comment..."
+                [(ngModel)]="newComment"
+                (keyup.enter)="submitComment()"
+              />
+              <button class="btn btn-primary btn-sm" (click)="submitComment()" [disabled]="!newComment.trim()">Post</button>
+            </div>
+          }
         </div>
       }
 
@@ -616,6 +628,11 @@ import { DatePipe } from '@angular/common';
       flex: 1;
     }
 
+    .badge-archived {
+      background: rgba(107, 114, 128, 0.15);
+      color: #4b5563;
+    }
+
     .badge-reserved {
       background: rgba(245, 158, 11, 0.15);
       color: #b45309;
@@ -785,8 +802,10 @@ import { DatePipe } from '@angular/common';
 })
 export class PostCardComponent {
   @Input() post!: Post;
+  @Input() archiveMode = false;
   @Output() resolve = new EventEmitter<string>();
-  @Output() delete = new EventEmitter<string>();
+  @Output() archive = new EventEmitter<string>();
+  @Output() restore = new EventEmitter<string>();
   @Output() message = new EventEmitter<Post>();
   @Output() deleteComment = new EventEmitter<string>();
   @Output() addComment = new EventEmitter<{ postId: string; content: string }>();
@@ -832,6 +851,14 @@ export class PostCardComponent {
 
   isOwner = computed(() => this.authService.currentUser()?.id === this.post?.userId);
 
+  isArchived = computed(() => isPostArchived(this.post));
+
+  canRestore = computed(() => {
+    const me = this.authService.currentUser();
+    if (!me || !this.isArchived()) return false;
+    return me.id === this.post?.userId || this.authService.isAdmin();
+  });
+
   postReservations = computed<Reservation[]>(() => {
     if (!this.post) return [];
     return this.transactionService.getReservationsForPost(this.post.id);
@@ -862,6 +889,7 @@ export class PostCardComponent {
     if (!me || !this.post) return false;
     if (this.post.type !== 'adoption') return false;
     if (this.post.userId === me.id) return false;
+    if (isPostArchived(this.post)) return false;
     if (this.post.resolved) return false;
     if (this.post.reservationStatus === 'adopted') return false;
     if (this.post.reservationStatus === 'reserved' && this.post.reservedBy !== me.id) return false;

@@ -260,6 +260,11 @@ textarea.input-field {
   color: #DC2626;
 }
 
+.badge-archived {
+  background: rgba(107, 114, 128, 0.15);
+  color: #4b5563;
+}
+
 .badge-resolved {
   background: #D1FAE5;
   color: #059669;

@@ -5,7 +5,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { PostService } from '../../core/services/post.service';
 import { CommentService } from '../../core/services/comment.service';
 import { TransactionService } from '../../core/services/transaction.service';
-import { Post, PostType, ReservationStatus, getPostImageUrls } from '../../core/models/post.model';
+import { Post, PostType, ReservationStatus, getPostImageUrls, isPostArchived } from '../../core/models/post.model';
 import { Reservation } from '../../core/models/reservation.model';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -28,6 +28,12 @@ import { RouterLink } from '@angular/router';
           </button>
           <button class="admin-nav-btn" [class.active]="activeTab() === 'posts'" (click)="activeTab.set('posts')">
             All Posts
+          </button>
+          <button class="admin-nav-btn" [class.active]="activeTab() === 'archives'" (click)="activeTab.set('archives')">
+            Archives
+            @if (archivedCount() > 0) {
+              <span class="nav-badge">{{ archivedCount() }}</span>
+            }
           </button>
           <button class="admin-nav-btn" [class.active]="activeTab() === 'comments'" (click)="activeTab.set('comments')">
             Comments
@@ -172,6 +178,9 @@ import { RouterLink } from '@angular/router';
                     <div class="admin-post-content">
                       <div class="admin-post-header">
                         <span class="badge badge-{{ post.type }}">{{ post.type }}</span>
+                        @if (isPostArchived(post)) {
+                          <span class="badge badge-archived">Archived</span>
+                        }
                         @if (post.resolved) {
                           <span class="badge badge-resolved">Resolved</span>
                         }
@@ -208,10 +217,13 @@ import { RouterLink } from '@angular/router';
                       </div>
                     </div>
                     <div class="admin-post-actions">
-                      @if (!post.resolved) {
+                      @if (!isPostArchived(post) && !post.resolved) {
                         <button type="button" class="btn btn-secondary btn-sm" (click)="resolvePost(post.id)">Resolve</button>
                       }
-                      <button type="button" class="btn btn-danger btn-sm" (click)="deletePost(post.id)">Delete</button>
+                      @if (!isPostArchived(post)) {
+                        <button type="button" class="btn btn-outline btn-sm" (click)="archivePost(post.id)">Archive</button>
+                      }
+                      <button type="button" class="btn btn-danger btn-sm" (click)="deletePost(post.id)">Delete permanently</button>
                     </div>
                   </div>
 
@@ -348,6 +360,40 @@ import { RouterLink } from '@angular/router';
           </div>
         }
 
+        @if (activeTab() === 'archives') {
+          <div class="posts-section">
+            <h1>Archived Posts</h1>
+            <p class="admin-section-desc">Posts hidden from community feeds. Restore or permanently delete.</p>
+            <div class="admin-posts-list">
+              @for (post of filteredArchivedPosts(); track post.id) {
+                <div class="admin-event-card card">
+                  <div class="admin-post-item admin-event-summary-row">
+                    <div class="admin-post-content">
+                      <div class="admin-post-header">
+                        <span class="badge badge-{{ post.type }}">{{ post.type }}</span>
+                        <span class="badge badge-archived">Archived</span>
+                      </div>
+                      <p class="admin-post-desc">{{ post.description }}</p>
+                      <div class="admin-post-meta">
+                        <span>{{ post.userName }}</span>
+                        @if (post.archivedAt) {
+                          <span>Archived {{ post.archivedAt | date:'short' }}</span>
+                        }
+                      </div>
+                    </div>
+                    <div class="admin-post-actions">
+                      <button type="button" class="btn btn-primary btn-sm" (click)="restorePost(post.id)">Restore</button>
+                      <button type="button" class="btn btn-danger btn-sm" (click)="deletePost(post.id)">Delete permanently</button>
+                    </div>
+                  </div>
+                </div>
+              } @empty {
+                <p class="no-data">No archived posts</p>
+              }
+            </div>
+          </div>
+        }
+
         @if (activeTab() === 'comments') {
           <div class="comments-section">
             <h1>All Comments</h1>
@@ -377,8 +423,16 @@ import { RouterLink } from '@angular/router';
         @if (activeTab() === 'users') {
           <div class="users-section">
             <h1>Registered Users</h1>
+            <div class="admin-filters" style="margin-bottom: 1rem;">
+              <button class="btn btn-sm" [class.btn-primary]="userListFilter() === 'active'" [class.btn-outline]="userListFilter() !== 'active'" (click)="userListFilter.set('active')">
+                Active ({{ allUsers().length }})
+              </button>
+              <button class="btn btn-sm" [class.btn-primary]="userListFilter() === 'archived'" [class.btn-outline]="userListFilter() !== 'archived'" (click)="userListFilter.set('archived')">
+                Archived ({{ archivedUsers().length }})
+              </button>
+            </div>
             <div class="admin-users-list">
-              @for (user of allUsers(); track user.id) {
+              @for (user of displayedUsers(); track user.id) {
                 <div class="admin-event-card card">
                   <div class="admin-user-item admin-event-summary-row">
                     <div class="admin-user-avatar">
@@ -386,10 +440,25 @@ import { RouterLink } from '@angular/router';
                     </div>
                     <div class="admin-user-content">
                       <strong>{{ user.name }}</strong>
+                      @if (user.archived) {
+                        <span class="badge badge-archived">Archived</span>
+                      }
                       <span class="admin-user-email">{{ user.email }}</span>
-                      <span class="admin-user-meta">{{ user.postCount }} posts · Joined {{ user.createdAt | date:'mediumDate' }}</span>
+                      <span class="admin-user-meta">
+                        {{ user.postCount }} posts · Joined {{ user.createdAt | date:'mediumDate' }}
+                        @if (user.archivedAt) {
+                          · Archived {{ user.archivedAt | date:'short' }}
+                        }
+                      </span>
                     </div>
-                    <a [routerLink]="['/profile', user.id]" class="btn btn-outline btn-sm">View profile</a>
+                    <div class="admin-user-actions">
+                      <a [routerLink]="['/profile', user.id]" class="btn btn-outline btn-sm">View profile</a>
+                      @if (!user.archived) {
+                        <button type="button" class="btn btn-outline btn-sm" (click)="archiveUser(user.id)">Archive</button>
+                      } @else {
+                        <button type="button" class="btn btn-primary btn-sm" (click)="restoreUser(user.id)">Restore</button>
+                      }
+                    </div>
                   </div>
 
                   <details class="event-proposal-details">
@@ -463,7 +532,13 @@ import { RouterLink } from '@angular/router';
                   </details>
                 </div>
               } @empty {
-                <p class="no-data">No users registered yet</p>
+                <p class="no-data">
+                  @if (userListFilter() === 'archived') {
+                    No archived users
+                  } @else {
+                    No users registered yet
+                  }
+                </p>
               }
             </div>
           </div>
@@ -608,7 +683,8 @@ import { RouterLink } from '@angular/router';
                       } @else if (post.eventStatus === 'approved') {
                         <button type="button" class="btn btn-outline btn-sm" (click)="rejectEvent(post.id)">Revoke</button>
                       }
-                      <button type="button" class="btn btn-danger btn-sm" (click)="deletePost(post.id)">Delete</button>
+                      <button type="button" class="btn btn-outline btn-sm" (click)="archivePost(post.id)">Archive</button>
+                      <button type="button" class="btn btn-danger btn-sm" (click)="deletePost(post.id)">Delete permanently</button>
                     </div>
                   </div>
 
@@ -1132,6 +1208,14 @@ import { RouterLink } from '@angular/router';
       flex-direction: column;
     }
 
+    .admin-user-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.375rem;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
     .admin-user-content strong {
       font-size: 0.9375rem;
     }
@@ -1596,7 +1680,7 @@ export class AdminComponent {
   transactionService = inject(TransactionService);
   private router = inject(Router);
 
-  activeTab = signal<'overview' | 'posts' | 'comments' | 'users' | 'reservations' | 'events' | 'transactions'>('overview');
+  activeTab = signal<'overview' | 'posts' | 'archives' | 'comments' | 'users' | 'reservations' | 'events' | 'transactions'>('overview');
   postFilter = signal<string>('all');
   postSearchQuery = signal('');
   reservationFilter = signal<string>('all');
@@ -1613,12 +1697,16 @@ export class AdminComponent {
   pendingEventCount = computed(() =>
     this.postService.posts().filter(p => p.type === 'event' && p.eventStatus === 'proposed').length
   );
-  resolvedCount = computed(() => this.postService.posts().filter(p => p.resolved).length);
+  resolvedCount = computed(() => this.postService.posts().filter(p => p.resolved && !isPostArchived(p)).length);
+  archivedCount = computed(() => this.postService.posts().filter(p => isPostArchived(p)).length);
   userCount = computed(() => this.authService.getAllUsers().length);
+  archivedUserCount = computed(() => this.authService.getArchivedUsers().length);
+  userListFilter = signal<'active' | 'archived'>('active');
   commentCount = computed(() => this.commentService.comments().length);
 
   recentPosts = computed(() =>
     [...this.postService.posts()]
+      .filter(p => !isPostArchived(p))
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .slice(0, 10)
   );
@@ -1626,13 +1714,23 @@ export class AdminComponent {
   filteredAdminPosts = computed(() => {
     const f = this.postFilter();
     const q = this.postSearchQuery().trim().toLowerCase();
-    const typeFiltered =
-      f === 'all' ? this.postService.posts() : this.postService.posts().filter(p => p.type === f);
+    const active = this.postService.posts().filter(p => !isPostArchived(p));
+    const typeFiltered = f === 'all' ? active : active.filter(p => p.type === f);
     const searchFiltered = q
       ? typeFiltered.filter(p => this.postMatchesSearch(p, q))
       : typeFiltered;
     return [...searchFiltered].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   });
+
+  filteredArchivedPosts = computed(() =>
+    [...this.postService.posts()]
+      .filter(p => isPostArchived(p))
+      .sort((a, b) => {
+        const aTime = a.archivedAt || a.updatedAt;
+        const bTime = b.archivedAt || b.updatedAt;
+        return new Date(bTime).getTime() - new Date(aTime).getTime();
+      })
+  );
 
   allComments = computed(() =>
     [...this.commentService.comments()]
@@ -1640,17 +1738,21 @@ export class AdminComponent {
   );
 
   allUsers = computed(() => this.authService.getAllUsers());
+  archivedUsers = computed(() => this.authService.getArchivedUsers());
+  displayedUsers = computed(() =>
+    this.userListFilter() === 'archived' ? this.archivedUsers() : this.allUsers()
+  );
 
   filteredEvents = computed(() => {
     const f = this.eventFilter();
-    const events = this.postService.posts().filter(p => p.type === 'event');
+    const events = this.postService.posts().filter(p => p.type === 'event' && !isPostArchived(p));
     const filtered = f === 'all' ? events : events.filter(p => p.eventStatus === f);
     return [...filtered].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   });
 
   adoptionListings = computed(() =>
     [...this.postService.posts()]
-      .filter(p => p.type === 'adoption')
+      .filter(p => p.type === 'adoption' && !isPostArchived(p))
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
   );
 
@@ -1776,11 +1878,38 @@ export class AdminComponent {
     this.postService.resolvePost(postId);
   }
 
+  archivePost(postId: string): void {
+    if (confirm('Archive this post? It will be hidden from community feeds.')) {
+      this.postService.archivePost(postId);
+    }
+  }
+
+  restorePost(postId: string): void {
+    if (confirm('Restore this post to active community feeds?')) {
+      this.postService.restorePost(postId);
+    }
+  }
+
+  archiveUser(userId: string): void {
+    if (confirm('Archive this user? They will be logged out and their posts hidden from feeds.')) {
+      this.authService.archiveUser(userId);
+    }
+  }
+
+  restoreUser(userId: string): void {
+    if (confirm('Restore this user account? They can log in again and their posts will reappear.')) {
+      this.authService.restoreUser(userId);
+    }
+  }
+
   deletePost(postId: string): void {
-    if (confirm('Are you sure you want to delete this post?')) {
+    if (confirm('Permanently delete this post and all related comments and reservations? This cannot be undone.')) {
       this.postService.deletePost(postId);
     }
   }
+
+  /** Exposed for admin template bindings. */
+  readonly isPostArchived = isPostArchived;
 
   deleteComment(commentId: string): void {
     if (confirm('Are you sure you want to delete this comment?')) {

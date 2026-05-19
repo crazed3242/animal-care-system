@@ -1,6 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import {
   collection,
+  deleteField,
   doc,
   getDocs,
   onSnapshot,
@@ -10,7 +11,7 @@ import {
   where,
   writeBatch
 } from 'firebase/firestore';
-import { Post, PostType, CreatePostRequest } from '../models/post.model';
+import { Post, PostType, CreatePostRequest, isPostArchived } from '../models/post.model';
 import { AuthService } from './auth.service';
 import { getDb } from '../firebase/firebase';
 
@@ -180,8 +181,8 @@ export class PostService {
     const post = this.postsSignal().find(p => p.id === postId);
     if (!post) return { success: false, error: 'Post not found' };
 
-    if (post.userId !== user.id && user.role !== 'admin') {
-      return { success: false, error: 'Not authorized' };
+    if (user.role !== 'admin') {
+      return { success: false, error: 'Only admins can permanently delete posts. Use archive instead.' };
     }
 
     const db = getDb();
@@ -240,13 +241,127 @@ export class PostService {
     return { success: true };
   }
 
+  /**
+   * Soft-archive a post: hides it from active feeds but keeps data for restore.
+   * Owners may archive their posts; admins may archive any post.
+   */
+  archivePost(postId: string, reason?: string): { success: boolean; error?: string } {
+    const user = this.authService.currentUser();
+    if (!user) return { success: false, error: 'Not logged in' };
+
+    const post = this.postsSignal().find(p => p.id === postId);
+    if (!post) return { success: false, error: 'Post not found' };
+    if (isPostArchived(post)) return { success: false, error: 'Post is already archived' };
+
+    if (post.userId !== user.id && user.role !== 'admin') {
+      return { success: false, error: 'Not authorized' };
+    }
+
+    const db = getDb();
+    if (!db) return { success: false, error: 'Offline' };
+
+    const now = new Date().toISOString();
+    const patch: Partial<Post> = {
+      archived: true,
+      archivedAt: now,
+      archivedBy: user.id,
+      resolved: true,
+      updatedAt: now,
+      version: (post.version ?? 0) + 1
+    };
+    if (reason?.trim()) {
+      patch.archiveReason = reason.trim();
+    }
+
+    void (async () => {
+      try {
+        await updateDoc(doc(db, POSTS_COLLECTION, postId), sanitize(patch));
+        const logId = generateId();
+        await setDoc(doc(db, TRANSACTIONS_COLLECTION, logId), sanitize({
+          id: logId,
+          type: 'POST_ARCHIVE',
+          outcome: 'COMMITTED',
+          actorId: user.id,
+          actorName: user.name,
+          message: `Archived ${post.type} post ${postId}`,
+          entities: [{ collection: POSTS_COLLECTION, docId: postId }],
+          createdAt: now
+        }));
+      } catch (err) {
+        console.error('[PostService] archivePost failed', err);
+      }
+    })();
+
+    return { success: true };
+  }
+
+  /**
+   * Restore an archived post back to active community feeds.
+   */
+  restorePost(postId: string): { success: boolean; error?: string } {
+    const user = this.authService.currentUser();
+    if (!user) return { success: false, error: 'Not logged in' };
+
+    const post = this.postsSignal().find(p => p.id === postId);
+    if (!post) return { success: false, error: 'Post not found' };
+    if (!isPostArchived(post)) return { success: false, error: 'Post is not archived' };
+
+    if (post.userId !== user.id && user.role !== 'admin') {
+      return { success: false, error: 'Not authorized' };
+    }
+
+    const db = getDb();
+    if (!db) return { success: false, error: 'Offline' };
+
+    const now = new Date().toISOString();
+    const patch = {
+      archived: false,
+      archivedAt: deleteField(),
+      archivedBy: deleteField(),
+      archiveReason: deleteField(),
+      updatedAt: now,
+      version: (post.version ?? 0) + 1
+    };
+
+    void (async () => {
+      try {
+        await updateDoc(doc(db, POSTS_COLLECTION, postId), patch);
+        const logId = generateId();
+        await setDoc(doc(db, TRANSACTIONS_COLLECTION, logId), sanitize({
+          id: logId,
+          type: 'POST_RESTORE',
+          outcome: 'COMMITTED',
+          actorId: user.id,
+          actorName: user.name,
+          message: `Restored ${post.type} post ${postId}`,
+          entities: [{ collection: POSTS_COLLECTION, docId: postId }],
+          createdAt: now
+        }));
+      } catch (err) {
+        console.error('[PostService] restorePost failed', err);
+      }
+    })();
+
+    return { success: true };
+  }
+
   resolvePost(postId: string): { success: boolean; error?: string } {
+    const post = this.postsSignal().find(p => p.id === postId);
+    if (post && isPostArchived(post)) {
+      return { success: false, error: 'Cannot change resolve status on an archived post' };
+    }
+
     const result = this.updatePost(postId, { resolved: true });
     if (result.success) this.logResolution(postId, true);
     return result;
   }
 
   unresolvePost(postId: string): { success: boolean; error?: string } {
+    const post = this.postsSignal().find(p => p.id === postId);
+    if (post && isPostArchived(post)) {
+      return { success: false, error: 'Cannot change resolve status on an archived post' };
+    }
+
     const result = this.updatePost(postId, { resolved: false });
     if (result.success) this.logResolution(postId, false);
     return result;

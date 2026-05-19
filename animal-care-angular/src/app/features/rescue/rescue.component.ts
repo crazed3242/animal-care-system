@@ -7,6 +7,8 @@ import { PostCardComponent } from '../../shared/post-card/post-card.component';
 import { NavbarComponent } from '../../shared/navbar/navbar.component';
 import { Post } from '../../core/models/post.model';
 import { navigateToMessageFromPost } from '../../core/utils/message-navigation';
+import { isPostActive } from '../../core/utils/post-visibility';
+import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-rescue',
@@ -35,7 +37,7 @@ import { navigateToMessageFromPost } from '../../core/utils/message-navigation';
           <app-post-card
             [post]="post"
             (resolve)="onResolve($event)"
-            (delete)="onDelete($event)"
+            (archive)="onArchive($event)"
             (message)="onMessage($event)"
             (deleteComment)="onDeleteComment($event)"
             (addComment)="onAddComment($event)"
@@ -115,12 +117,16 @@ export class RescueComponent {
   postService = inject(PostService);
   commentService = inject(CommentService);
   messageService = inject(MessageService);
+  authService = inject(AuthService);
   private router = inject(Router);
 
   filter = signal<'all' | 'high' | 'medium' | 'low'>('all');
 
   filteredPosts = computed(() => {
-    const posts = this.postService.posts().filter(p => p.type === 'rescue');
+    const viewer = this.authService.getPostViewerContext();
+    const posts = this.postService.posts()
+      .filter(p => p.type === 'rescue')
+      .filter(p => isPostActive(p, viewer));
     const f = this.filter();
     const filtered = f === 'all' ? posts : posts.filter(p => p.urgencyLevel === f);
     return [...filtered].sort((a, b) => {
@@ -138,9 +144,9 @@ export class RescueComponent {
     }
   }
 
-  onDelete(postId: string): void {
-    if (confirm('Are you sure you want to delete this post?')) {
-      this.postService.deletePost(postId);
+  onArchive(postId: string): void {
+    if (confirm('Archive this post? It will be hidden from feeds but you can restore it from Archives.')) {
+      this.postService.archivePost(postId);
     }
   }
 

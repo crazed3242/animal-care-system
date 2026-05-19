@@ -11,6 +11,11 @@ export type EventCategory =
   | 'other';
 export type EventStatus = 'proposed' | 'approved' | 'rejected';
 
+/** Whether a post is hidden from active community feeds (recoverable via restore). */
+export function isPostArchived(post: Pick<Post, 'archived'>): boolean {
+  return post.archived === true;
+}
+
 /** Maximum number of images that can be attached to a single post. */
 export const MAX_POST_IMAGES = 10;
 
@@ -55,6 +60,10 @@ export interface Post {
   eventStatus?: EventStatus;
   eventDecidedBy?: string;
   eventDecidedAt?: string;
+  archived?: boolean;
+  archivedAt?: string;
+  archivedBy?: string;
+  archiveReason?: string;
   createdAt: string;
   updatedAt: string;
   version?: number;

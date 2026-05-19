@@ -8,7 +8,7 @@ import { PostCardComponent } from '../../shared/post-card/post-card.component';
 import { NavbarComponent } from '../../shared/navbar/navbar.component';
 import { Post, EventStatus } from '../../core/models/post.model';
 import { navigateToMessageFromPost } from '../../core/utils/message-navigation';
-import { isPostVisibleToViewer } from '../../core/utils/post-visibility';
+import { isPostActive } from '../../core/utils/post-visibility';
 
 type StatusFilter = 'all' | EventStatus;
 
@@ -42,7 +42,7 @@ type StatusFilter = 'all' | EventStatus;
           <app-post-card
             [post]="post"
             (resolve)="onResolve($event)"
-            (delete)="onDelete($event)"
+            (archive)="onArchive($event)"
             (message)="onMessage($event)"
             (deleteComment)="onDeleteComment($event)"
             (addComment)="onAddComment($event)"
@@ -135,13 +135,12 @@ export class EventsComponent {
   statusFilter = signal<StatusFilter>('all');
 
   filteredPosts = computed(() => {
-    const me = this.authService.currentUser();
-    const viewer = { viewerId: me?.id, isAdmin: this.authService.isAdmin() };
+    const viewer = this.authService.getPostViewerContext();
     const status = this.statusFilter();
 
     return this.postService.posts()
       .filter(p => p.type === 'event')
-      .filter(p => isPostVisibleToViewer(p, viewer))
+      .filter(p => isPostActive(p, viewer))
       .filter(p => status === 'all' ? true : p.eventStatus === status)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   });
@@ -153,9 +152,9 @@ export class EventsComponent {
     }
   }
 
-  onDelete(postId: string): void {
-    if (confirm('Are you sure you want to delete this event?')) {
-      this.postService.deletePost(postId);
+  onArchive(postId: string): void {
+    if (confirm('Archive this event? It will be hidden from feeds but you can restore it from Archives.')) {
+      this.postService.archivePost(postId);
     }
   }
 

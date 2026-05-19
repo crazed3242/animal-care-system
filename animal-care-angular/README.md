@@ -16,7 +16,8 @@ Part of the [animal-care-system](../) monorepo.
 | **Create post** | Multi-image posts (up to 10 images) with type-specific fields |
 | **Messages** | User-to-user messaging |
 | **Profile** | View and manage user profiles |
-| **Admin** | Admin-only dashboard (event approval, moderation) |
+| **Archives** | View and restore your archived posts (hidden from feeds) |
+| **Admin** | Admin-only dashboard (event approval, moderation, post & user archives) |
 
 Route guards separate **guest**, **user**, and **admin** access. Admins are redirected to `/admin`; regular users to `/feed`.
 
@@ -86,6 +87,7 @@ Build artifacts are written to `dist/animal-care-angular/`.
 | `/create-post`, `/create-post/:type` | User | New post |
 | `/messages`, `/messages/:userId` | User | Messaging |
 | `/profile`, `/profile/:id` | User | User profile |
+| `/archives` | User | Archived posts (owner view; admins see all in dashboard) |
 | `/admin` | Admin | Admin dashboard |
 
 ## Project structure

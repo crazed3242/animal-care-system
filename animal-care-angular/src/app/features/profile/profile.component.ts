@@ -8,9 +8,11 @@ import { MessageService } from '../../core/services/message.service';
 import { NavbarComponent } from '../../shared/navbar/navbar.component';
 import { PostCardComponent } from '../../shared/post-card/post-card.component';
 import { Post } from '../../core/models/post.model';
+import { isUserArchived } from '../../core/models/user.model';
 import { navigateToMessageFromPost } from '../../core/utils/message-navigation';
-import { isPostVisibleToViewer } from '../../core/utils/post-visibility';
+import { isPostActive } from '../../core/utils/post-visibility';
 import { DatePipe } from '@angular/common';
+import type { UserProfile } from '../../core/models/user.model';
 
 @Component({
   selector: 'app-profile',
@@ -20,63 +22,81 @@ import { DatePipe } from '@angular/common';
     <app-navbar />
 
     <div class="profile-page">
-      <div class="profile-layout">
-        <aside class="profile-sidebar">
-          <div class="profile-card card">
-            <div class="profile-avatar-large">
-              <img [src]="profile()?.avatarUrl" [alt]="profile()?.name" />
-            </div>
-            <h2 class="profile-name">{{ profile()?.name }}</h2>
-            <p class="profile-email">{{ profile()?.email }}</p>
-            <p class="profile-joined">Joined {{ profile()?.createdAt | date:'mediumDate' }}</p>
-            <div class="profile-stats">
-              <div class="stat">
-                <span class="stat-number">{{ profile()?.postCount }}</span>
-                <span class="stat-label">Posts</span>
+      @if (profileNotFound()) {
+        <div class="empty-state card profile-unavailable">
+          <h2>User not found</h2>
+          <p>This profile does not exist or the link is invalid.</p>
+          <a routerLink="/feed" class="btn btn-primary">Back to Feed</a>
+        </div>
+      } @else if (profileUnavailable()) {
+        <div class="empty-state card profile-unavailable">
+          <h2>Account unavailable</h2>
+          <p>This member's account is no longer active on AnimalCare.</p>
+          <a routerLink="/feed" class="btn btn-primary">Back to Feed</a>
+        </div>
+      } @else {
+        <div class="profile-layout">
+          <aside class="profile-sidebar">
+            <div class="profile-card card">
+              <div class="profile-avatar-large">
+                <img [src]="profile()?.avatarUrl" [alt]="profile()?.name" />
               </div>
-            </div>
+              <h2 class="profile-name">{{ profile()?.name }}</h2>
+              @if (profile()?.archived) {
+                <span class="badge badge-archived profile-archived-badge">Archived account</span>
+              }
+              <p class="profile-email">{{ profile()?.email }}</p>
+              <p class="profile-joined">Joined {{ profile()?.createdAt | date:'mediumDate' }}</p>
+              <div class="profile-stats">
+                <div class="stat">
+                  <span class="stat-number">{{ profile()?.postCount }}</span>
+                  <span class="stat-label">Posts</span>
+                </div>
+              </div>
 
-            @if (isOwnProfile()) {
-              <div class="profile-edit">
-                @if (editing()) {
-                  <div class="edit-form">
-                    <input type="text" class="input-field" [(ngModel)]="editName" placeholder="Your name" />
-                    <div class="edit-actions">
-                      <button class="btn btn-primary btn-sm" (click)="saveProfile()">Save</button>
-                      <button class="btn btn-outline btn-sm" (click)="editing.set(false)">Cancel</button>
+              @if (isOwnProfile()) {
+                <a routerLink="/archives" class="btn btn-outline btn-sm btn-block" style="margin-top: 0.75rem;">View Archives</a>
+                <div class="profile-edit">
+                  @if (editing()) {
+                    <div class="edit-form">
+                      <input type="text" class="input-field" [(ngModel)]="editName" placeholder="Your name" />
+                      <div class="edit-actions">
+                        <button class="btn btn-primary btn-sm" (click)="saveProfile()">Save</button>
+                        <button class="btn btn-outline btn-sm" (click)="editing.set(false)">Cancel</button>
+                      </div>
                     </div>
-                  </div>
-                } @else {
-                  <button class="btn btn-outline btn-sm btn-block" (click)="startEdit()">Edit Profile</button>
-                }
+                  } @else {
+                    <button class="btn btn-outline btn-sm btn-block" (click)="startEdit()">Edit Profile</button>
+                  }
+                </div>
+              }
+
+              @if (!isOwnProfile() && authService.isUser() && !profile()?.archived) {
+                <a [routerLink]="['/messages', profile()?.id]" class="btn btn-primary btn-sm btn-block" style="margin-top: 0.75rem;">Message</a>
+              }
+            </div>
+          </aside>
+
+          <main class="profile-main">
+            <h3>Posts by {{ profile()?.name }}</h3>
+            @for (post of userPosts(); track post.id) {
+              <app-post-card
+                [post]="post"
+                (resolve)="onResolve($event)"
+                (archive)="onArchive($event)"
+                (message)="onMessage($event)"
+                (deleteComment)="onDeleteComment($event)"
+                (addComment)="onAddComment($event)"
+              />
+            } @empty {
+              <div class="empty-state">
+                <h3>No posts yet</h3>
+                <p>This user hasn't made any posts.</p>
               </div>
             }
-
-            @if (!isOwnProfile() && authService.isUser()) {
-              <a [routerLink]="['/messages', profile()?.id]" class="btn btn-primary btn-sm btn-block" style="margin-top: 0.75rem;">Message</a>
-            }
-          </div>
-        </aside>
-
-        <main class="profile-main">
-          <h3>Posts by {{ profile()?.name }}</h3>
-          @for (post of userPosts(); track post.id) {
-            <app-post-card
-              [post]="post"
-              (resolve)="onResolve($event)"
-              (delete)="onDelete($event)"
-              (message)="onMessage($event)"
-              (deleteComment)="onDeleteComment($event)"
-              (addComment)="onAddComment($event)"
-            />
-          } @empty {
-            <div class="empty-state">
-              <h3>No posts yet</h3>
-              <p>This user hasn't made any posts.</p>
-            </div>
-          }
-        </main>
-      </div>
+          </main>
+        </div>
+      }
     </div>
   `,
   styles: [`
@@ -84,6 +104,29 @@ import { DatePipe } from '@angular/common';
       max-width: 1000px;
       margin: 0 auto;
       padding: 1.5rem 1rem;
+    }
+
+    .profile-unavailable {
+      max-width: 480px;
+      margin: 3rem auto;
+      padding: 2.5rem 1.5rem;
+      text-align: center;
+    }
+
+    .profile-unavailable h2 {
+      font-size: 1.25rem;
+      font-weight: 800;
+      margin-bottom: 0.5rem;
+    }
+
+    .profile-unavailable p {
+      color: var(--text-muted);
+      margin-bottom: 1.25rem;
+    }
+
+    .profile-archived-badge {
+      display: inline-block;
+      margin-top: 0.5rem;
     }
 
     .profile-layout {
@@ -185,12 +228,6 @@ import { DatePipe } from '@angular/common';
       box-shadow: var(--shadow);
     }
 
-    .empty-icon {
-      font-size: 3rem;
-      display: block;
-      margin-bottom: 1rem;
-    }
-
     .empty-state h3 {
       font-size: 1.25rem;
       font-weight: 700;
@@ -216,30 +253,42 @@ export class ProfileComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
 
-  profile = signal<any>(null);
+  profile = signal<UserProfile | null>(null);
   isOwnProfile = signal(false);
+  profileUnavailable = signal(false);
+  profileNotFound = signal(false);
   editing = signal(false);
   editName = '';
 
   userPosts = computed(() => {
     const p = this.profile();
     if (!p) return [];
-    const me = this.authService.currentUser();
-    const viewer = { viewerId: me?.id, isAdmin: this.authService.isAdmin() };
+    const viewer = this.authService.getPostViewerContext();
     return this.postService.posts()
       .filter(post => post.userId === p.id)
-      .filter(post => isPostVisibleToViewer(post, viewer))
+      .filter(post => isPostActive(post, viewer))
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   });
 
   ngOnInit(): void {
     const userId = this.route.snapshot.paramMap.get('id') || this.authService.currentUser()?.id;
-    if (userId) {
-      const profile = this.authService.getUserProfile(userId);
-      if (profile) {
-        this.profile.set(profile);
-        this.isOwnProfile.set(userId === this.authService.currentUser()?.id);
-      }
+    if (!userId) return;
+
+    const user = this.authService.getUserById(userId);
+    if (!user) {
+      this.profileNotFound.set(true);
+      return;
+    }
+
+    if (isUserArchived(user) && !this.authService.isAdmin()) {
+      this.profileUnavailable.set(true);
+      return;
+    }
+
+    const profile = this.authService.getUserProfile(userId);
+    if (profile) {
+      this.profile.set(profile);
+      this.isOwnProfile.set(userId === this.authService.currentUser()?.id);
     }
   }
 
@@ -267,9 +316,9 @@ export class ProfileComponent implements OnInit {
     }
   }
 
-  onDelete(postId: string): void {
-    if (confirm('Are you sure you want to delete this post?')) {
-      this.postService.deletePost(postId);
+  onArchive(postId: string): void {
+    if (confirm('Archive this post? It will be hidden from feeds but you can restore it from Archives.')) {
+      this.postService.archivePost(postId);
     }
   }
 
