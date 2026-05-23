@@ -9,6 +9,7 @@ import {
 import type { Unsubscribe } from 'firebase/firestore';
 import { getDb } from '../firebase/firebase';
 import { AuthService } from './auth.service';
+import { NotificationService } from './notification.service';
 import { Post, isPostArchived } from '../models/post.model';
 import {
   Reservation,
@@ -63,6 +64,7 @@ export interface TxResult<T = unknown> {
 @Injectable({ providedIn: 'root' })
 export class TransactionService {
   private authService = inject(AuthService);
+  private notificationService = inject(NotificationService);
 
   private reservationsSignal = signal<Reservation[]>([]);
   readonly reservations = this.reservationsSignal.asReadonly();
@@ -227,6 +229,8 @@ export class TransactionService {
         retryCount: attempt - 1
       });
 
+      this.notificationService.notifyAdoptionRequest(result);
+
       return { success: true, data: result, retries: attempt - 1 };
     } catch (err) {
       const reason = errorMessage(err);
@@ -338,6 +342,7 @@ export class TransactionService {
     if (!db) return { success: false, error: 'Offline' };
 
     const reservationRef = doc(db, RESERVATIONS_COLLECTION, reservationId);
+    const cachedReservation = this.reservationsSignal().find(r => r.id === reservationId);
     let attempt = 0;
     try {
       await runTransaction(db, async tx => {
@@ -396,6 +401,15 @@ export class TransactionService {
         entities: [{ collection: RESERVATIONS_COLLECTION, docId: reservationId }],
         retryCount: attempt - 1
       });
+
+      if (cachedReservation) {
+        this.notificationService.notifyAdoptionDecision(
+          cachedReservation,
+          decision,
+          user.name
+        );
+      }
+
       return { success: true, retries: attempt - 1 };
     } catch (err) {
       const reason = errorMessage(err);

@@ -318,6 +318,12 @@ export class AuthService {
     return this.usersSignal().find(u => u.id === userId);
   }
 
+  getAdminUserIds(): string[] {
+    return this.usersSignal()
+      .filter(u => u.role === 'admin' && !isUserArchived(u))
+      .map(u => u.id);
+  }
+
   isAuthorArchived(userId: string): boolean {
     const user = this.getUserById(userId);
     return user ? isUserArchived(user) : false;

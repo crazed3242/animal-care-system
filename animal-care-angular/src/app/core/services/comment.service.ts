@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import {
   collection,
   deleteDoc,
@@ -8,6 +8,8 @@ import {
 } from 'firebase/firestore';
 import { Comment } from '../models/comment.model';
 import { AuthService } from './auth.service';
+import { NotificationService } from './notification.service';
+import { PostService } from './post.service';
 import { getDb } from '../firebase/firebase';
 
 const COMMENTS_COLLECTION = 'comments';
@@ -18,10 +20,14 @@ function generateId(): string {
 
 @Injectable({ providedIn: 'root' })
 export class CommentService {
+  private authService = inject(AuthService);
+  private postService = inject(PostService);
+  private notificationService = inject(NotificationService);
+
   private commentsSignal = signal<Comment[]>([]);
   readonly comments = this.commentsSignal.asReadonly();
 
-  constructor(private authService: AuthService) {
+  constructor() {
     this.subscribeToComments();
   }
 
@@ -61,10 +67,24 @@ export class CommentService {
 
     this.commentsSignal.update(list => [...list, comment]);
 
-    setDoc(doc(db, COMMENTS_COLLECTION, comment.id), comment).catch(err => {
-      console.error('[CommentService] addComment failed', err);
-      this.commentsSignal.update(list => list.filter(c => c.id !== comment.id));
-    });
+    setDoc(doc(db, COMMENTS_COLLECTION, comment.id), comment)
+      .then(() => {
+        const post = this.postService.getPostById(postId);
+        if (post) {
+          this.notificationService.notifyComment({
+            postId,
+            postType: post.type,
+            postOwnerId: post.userId,
+            commenterId: user.id,
+            commenterName: user.name,
+            commentId: comment.id
+          });
+        }
+      })
+      .catch(err => {
+        console.error('[CommentService] addComment failed', err);
+        this.commentsSignal.update(list => list.filter(c => c.id !== comment.id));
+      });
 
     return { success: true, comment };
   }

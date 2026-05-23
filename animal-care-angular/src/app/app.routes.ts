@@ -53,6 +53,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/create-post/create-post.component').then(m => m.CreatePostComponent)
   },
   {
+    path: 'notifications',
+    canActivate: [userGuard],
+    loadComponent: () =>
+      import('./features/notifications/notifications.component').then(m => m.NotificationsComponent)
+  },
+  {
     path: 'messages',
     canActivate: [userGuard],
     loadComponent: () => import('./features/messages/messages.component').then(m => m.MessagesComponent)

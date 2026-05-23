@@ -2,6 +2,7 @@ import { Component, inject, signal, computed } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { MessageService } from '../../core/services/message.service';
+import { NotificationService } from '../../core/services/notification.service';
 
 @Component({
   selector: 'app-navbar',
@@ -24,8 +25,20 @@ import { MessageService } from '../../core/services/message.service';
           <a routerLink="/archives" routerLinkActive="active" (click)="menuOpen.set(false)">Archives</a>
           <a routerLink="/messages" routerLinkActive="active" (click)="menuOpen.set(false)" class="messages-link">
             Messages
-            @if (unreadCount() > 0) {
-              <span class="unread-badge">{{ unreadCount() }}</span>
+            @if (unreadMessageCount() > 0) {
+              <span class="unread-badge">{{ unreadMessageCount() }}</span>
+            }
+          </a>
+          <a
+            routerLink="/notifications"
+            routerLinkActive="active"
+            (click)="menuOpen.set(false)"
+            class="messages-link notifications-link"
+            aria-label="Notifications"
+          >
+            <span aria-hidden="true">🔔</span>
+            @if (unreadNotificationCount() > 0) {
+              <span class="unread-badge">{{ unreadNotificationCount() }}</span>
             }
           </a>
         </div>
@@ -105,7 +118,8 @@ import { MessageService } from '../../core/services/message.service';
       color: var(--primary-dark);
     }
 
-    .messages-link {
+    .messages-link,
+    .notifications-link {
       display: flex;
       align-items: center;
       gap: 0.375rem;
@@ -183,9 +197,11 @@ import { MessageService } from '../../core/services/message.service';
 export class NavbarComponent {
   authService = inject(AuthService);
   private messageService = inject(MessageService);
+  private notificationService = inject(NotificationService);
   private router = inject(Router);
   menuOpen = signal(false);
-  unreadCount = computed(() => this.messageService.getTotalUnreadCount());
+  unreadMessageCount = computed(() => this.messageService.getTotalUnreadCount());
+  unreadNotificationCount = computed(() => this.notificationService.getUnreadCount());
 
   logout(): void {
     this.authService.logout();

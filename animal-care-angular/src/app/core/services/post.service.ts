@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import {
   collection,
   deleteField,
@@ -13,6 +13,7 @@ import {
 } from 'firebase/firestore';
 import { Post, PostType, CreatePostRequest, isPostArchived } from '../models/post.model';
 import { AuthService } from './auth.service';
+import { NotificationService } from './notification.service';
 import { getDb } from '../firebase/firebase';
 
 const POSTS_COLLECTION = 'posts';
@@ -26,10 +27,13 @@ function generateId(): string {
 
 @Injectable({ providedIn: 'root' })
 export class PostService {
+  private authService = inject(AuthService);
+  private notificationService = inject(NotificationService);
+
   private postsSignal = signal<Post[]>([]);
   readonly posts = this.postsSignal.asReadonly();
 
-  constructor(private authService: AuthService) {
+  constructor() {
     this.subscribeToPosts();
   }
 
@@ -130,6 +134,9 @@ export class PostService {
       }));
       try {
         await batch.commit();
+        if (post.type === 'event') {
+          this.notificationService.notifyAdminsEventProposal(post);
+        }
       } catch (err) {
         console.error('[PostService] createPost failed', err);
       }

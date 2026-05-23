@@ -116,6 +116,28 @@ service cloud.firestore {
       allow delete: if true; // cascaded by post deletion
     }
 
+    // -------------- notifications --------------
+    match /notifications/{notificationId} {
+      allow read: if true;
+      allow create: if request.resource.data.id == notificationId
+                    && request.resource.data.userId is string
+                    && request.resource.data.type is string
+                    && request.resource.data.title is string
+                    && request.resource.data.body is string
+                    && request.resource.data.linkRoute is string
+                    && request.resource.data.read == false
+                    && request.resource.data.createdAt is string;
+      allow update: if unchanged('id')
+                    && unchanged('userId')
+                    && unchanged('type')
+                    && unchanged('title')
+                    && unchanged('body')
+                    && unchanged('createdAt')
+                    && unchanged('linkRoute')
+                    && request.resource.data.read == true;
+      allow delete: if false;
+    }
+
     // -------------- transactions (durable audit trail) --------------
     match /transactions/{txId} {
       allow read: if true;
