@@ -1,19 +1,28 @@
 import { Component, Input, Output, EventEmitter, inject, signal, computed } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { Post, getPostImageUrls, isPostArchived } from '../../core/models/post.model';
+import {
+  Post,
+  getPostImageUrls,
+  isPostArchived,
+  formatPostTypeLabel,
+  formatPetTypeLabel,
+  formatPetSizeLabel,
+  formatPetSexLabel
+} from '../../core/models/post.model';
 import { Reservation } from '../../core/models/reservation.model';
 import { AuthService } from '../../core/services/auth.service';
 import { CommentService } from '../../core/services/comment.service';
 import { TransactionService } from '../../core/services/transaction.service';
 import { DatePipe } from '@angular/common';
+import { postDomId } from '../../core/utils/post-scroll';
 
 @Component({
   selector: 'app-post-card',
   standalone: true,
   imports: [RouterLink, DatePipe, FormsModule],
   template: `
-    <article class="post-card card">
+    <article class="post-card card" [id]="postDomId(post.id)">
       <div class="post-header">
         <div class="post-user">
           <a [routerLink]="['/profile', post.userId]" class="post-avatar">
@@ -25,7 +34,7 @@ import { DatePipe } from '@angular/common';
           </div>
         </div>
         <div class="post-badges">
-          <span class="badge badge-{{ post.type }}">{{ post.type }}</span>
+          <span class="badge badge-{{ post.type }}">{{ formatPostTypeLabel(post.type) }}</span>
           @if (post.urgencyLevel) {
             <span class="badge badge-urgency-{{ post.urgencyLevel }}">{{ post.urgencyLevel }} urgency</span>
           }
@@ -33,7 +42,7 @@ import { DatePipe } from '@angular/common';
             <span class="badge badge-archived">Archived</span>
           }
           @if (post.resolved) {
-            <span class="badge badge-resolved">Resolved</span>
+            <span class="badge badge-resolved">{{ post.type === 'adoption-seeking' ? 'Fulfilled' : 'Resolved' }}</span>
           }
           @if (post.type === 'adoption' && post.reservationStatus === 'reserved') {
             <span class="badge badge-reserved" title="An adoption request is under review">Request pending</span>
@@ -77,11 +86,11 @@ import { DatePipe } from '@angular/common';
 
         <div class="post-details">
           <div class="detail-item">
-            <span class="detail-label">{{ post.type === 'event' ? 'Venue:' : 'Location:' }}</span>
+            <span class="detail-label">{{ post.type === 'event' ? 'Venue:' : post.type === 'adoption-seeking' ? 'Preferred area:' : 'Location:' }}</span>
             <span class="detail-value">{{ post.location }}</span>
           </div>
           <div class="detail-item">
-            <span class="detail-label">{{ post.type === 'event' ? 'Starts:' : 'Date:' }}</span>
+            <span class="detail-label">{{ post.type === 'event' ? 'Starts:' : post.type === 'adoption-seeking' ? 'Hoping to adopt by:' : 'Date:' }}</span>
             <span class="detail-value">{{ post.date | date:'mediumDate' }}</span>
           </div>
           @if (post.type === 'event' && post.eventEndDate) {
@@ -106,27 +115,45 @@ import { DatePipe } from '@angular/common';
             <span class="detail-label">Contact:</span>
             <span class="detail-value">{{ post.contactInfo }}</span>
           </div>
+          @if (post.petType) {
+            <div class="detail-item">
+              <span class="detail-label">Pet type:</span>
+              <span class="detail-value">{{ formatPetTypeLabel(post.petType) }}</span>
+            </div>
+          }
           @if (post.breed) {
             <div class="detail-item">
-              <span class="detail-label">Breed:</span>
+              <span class="detail-label">{{ post.type === 'adoption-seeking' ? 'Preferred breed:' : 'Breed:' }}</span>
               <span class="detail-value">{{ post.breed }}</span>
             </div>
           }
           @if (post.age) {
             <div class="detail-item">
-              <span class="detail-label">Age:</span>
+              <span class="detail-label">{{ post.type === 'adoption-seeking' ? 'Preferred age:' : 'Age:' }}</span>
               <span class="detail-value">{{ post.age }}</span>
+            </div>
+          }
+          @if (post.size) {
+            <div class="detail-item">
+              <span class="detail-label">Preferred size:</span>
+              <span class="detail-value">{{ formatPetSizeLabel(post.size) }}</span>
+            </div>
+          }
+          @if (post.sex) {
+            <div class="detail-item">
+              <span class="detail-label">Preferred sex:</span>
+              <span class="detail-value">{{ formatPetSexLabel(post.sex) }}</span>
             </div>
           }
           @if (post.healthCondition) {
             <div class="detail-item">
-              <span class="detail-label">Health:</span>
+              <span class="detail-label">{{ post.type === 'adoption-seeking' ? 'Health / needs:' : 'Health:' }}</span>
               <span class="detail-value">{{ post.healthCondition }}</span>
             </div>
           }
           @if (post.adoptionRequirements) {
             <div class="detail-item">
-              <span class="detail-label">Requirements:</span>
+              <span class="detail-label">{{ post.type === 'adoption-seeking' ? 'Home & preferences:' : 'Requirements:' }}</span>
               <span class="detail-value">{{ post.adoptionRequirements }}</span>
             </div>
           }
@@ -142,7 +169,7 @@ import { DatePipe } from '@angular/common';
         @if (!archiveMode && authService.currentUser()?.id === post.userId) {
           @if (!isArchived()) {
             <button class="btn btn-ghost btn-sm" (click)="resolve.emit(post.id)">
-              {{ post.resolved ? 'Unresolve' : 'Resolve' }}
+              {{ resolveActionLabel() }}
             </button>
             <button class="btn btn-ghost btn-sm" (click)="archive.emit(post.id)" style="color: var(--text-muted);">
               Archive
@@ -150,8 +177,8 @@ import { DatePipe } from '@angular/common';
           }
         }
         @if (!archiveMode && authService.currentUser()?.id !== post.userId && !authService.isAuthorArchived(post.userId)) {
-          <button class="btn btn-ghost btn-sm" (click)="message.emit(post)" title="Send a private message to the listing owner">
-            Message
+          <button class="btn btn-ghost btn-sm" (click)="message.emit(post)" [title]="messageButtonTitle()">
+            {{ post.type === 'adoption-seeking' ? 'Message about a match' : 'Message' }}
           </button>
           @if (canRequestAdoption()) {
             <button class="btn btn-primary btn-sm" (click)="toggleReserveForm()" title="Submit a formal adoption request for the owner to review">
@@ -184,6 +211,12 @@ import { DatePipe } from '@angular/common';
             on {{ post.eventDecidedAt | date:'short' }}
           }
         </div>
+      }
+
+      @if (post.type === 'adoption-seeking' && !archiveMode && !isArchived() && !isOwner()) {
+        <p class="seeker-help">
+          Have a pet that might match? Use <strong>Message about a match</strong> to reach out privately.
+        </p>
       }
 
       @if (post.type === 'adoption' && !archiveMode && !isArchived()) {
@@ -690,7 +723,8 @@ import { DatePipe } from '@angular/common';
       gap: 0.75rem;
     }
 
-    .adoption-help {
+    .adoption-help,
+    .seeker-help {
       font-size: 0.8125rem;
       color: var(--text-secondary);
       line-height: 1.45;
@@ -698,6 +732,13 @@ import { DatePipe } from '@angular/common';
       padding: 0.5rem 0.75rem;
       background: var(--bg-soft, #f9fafb);
       border-radius: var(--radius);
+    }
+
+    .seeker-help {
+      border-top: 1px solid var(--border);
+      margin: 0 1.25rem 0.75rem;
+      padding: 0.75rem 1rem;
+      background: #FDF2F8;
     }
 
     .reserve-label {
@@ -812,8 +853,28 @@ export class PostCardComponent {
   @Output() approveEvent = new EventEmitter<string>();
   @Output() rejectEvent = new EventEmitter<string>();
 
+  postDomId = postDomId;
+  formatPostTypeLabel = formatPostTypeLabel;
+  formatPetTypeLabel = formatPetTypeLabel;
+  formatPetSizeLabel = formatPetSizeLabel;
+  formatPetSexLabel = formatPetSexLabel;
+
   formatEventCategory(value: string): string {
     return value.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  }
+
+  resolveActionLabel(): string {
+    if (this.post.type === 'adoption-seeking') {
+      return this.post.resolved ? 'Still looking' : 'Mark as fulfilled';
+    }
+    return this.post.resolved ? 'Unresolve' : 'Resolve';
+  }
+
+  messageButtonTitle(): string {
+    if (this.post.type === 'adoption-seeking') {
+      return 'Send a private message if you have a pet that might match';
+    }
+    return 'Send a private message to the listing owner';
   }
 
   postImages(): string[] {

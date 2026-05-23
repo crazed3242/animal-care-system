@@ -21,6 +21,7 @@ import { NotificationService } from '../../core/services/notification.service';
           <a routerLink="/lost-found" routerLinkActive="active" (click)="menuOpen.set(false)">Lost & Found</a>
           <a routerLink="/rescue" routerLinkActive="active" (click)="menuOpen.set(false)">Rescue</a>
           <a routerLink="/adoption" routerLinkActive="active" (click)="menuOpen.set(false)">Adoption</a>
+          <a routerLink="/looking-for-adoption" routerLinkActive="active" (click)="menuOpen.set(false)">Looking</a>
           <a routerLink="/events" routerLinkActive="active" (click)="menuOpen.set(false)">Events</a>
           <a routerLink="/archives" routerLinkActive="active" (click)="menuOpen.set(false)">Archives</a>
           <a routerLink="/messages" routerLinkActive="active" (click)="menuOpen.set(false)" class="messages-link">

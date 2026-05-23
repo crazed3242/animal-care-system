@@ -38,6 +38,14 @@ export const routes: Routes = [
     loadComponent: () => import('./features/adoption/adoption.component').then(m => m.AdoptionComponent)
   },
   {
+    path: 'looking-for-adoption',
+    canActivate: [userGuard],
+    loadComponent: () =>
+      import('./features/looking-for-adoption/looking-for-adoption.component').then(
+        m => m.LookingForAdoptionComponent
+      )
+  },
+  {
     path: 'events',
     canActivate: [userGuard],
     loadComponent: () => import('./features/events/events.component').then(m => m.EventsComponent)

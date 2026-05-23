@@ -4,7 +4,15 @@ import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { PostService } from '../../core/services/post.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NavbarComponent } from '../../shared/navbar/navbar.component';
-import { PostType, UrgencyLevel, EventCategory, MAX_POST_IMAGES } from '../../core/models/post.model';
+import {
+  PostType,
+  UrgencyLevel,
+  EventCategory,
+  PetType,
+  PetSize,
+  PetSex,
+  MAX_POST_IMAGES
+} from '../../core/models/post.model';
 
 @Component({
   selector: 'app-create-post',
@@ -114,6 +122,60 @@ import { PostType, UrgencyLevel, EventCategory, MAX_POST_IMAGES } from '../../co
             <div class="form-group">
               <label for="adoptionRequirements">Adoption Requirements</label>
               <textarea id="adoptionRequirements" class="input-field" [(ngModel)]="adoptionRequirements" name="adoptionRequirements" placeholder="Home requirements, experience needed..."></textarea>
+            </div>
+          }
+
+          @if (selectedType === 'adoption-seeking') {
+            <div class="seeker-banner">
+              Tell rescuers and pet owners what kind of companion you are hoping to find.
+              Use your city or area for location — avoid posting your full home address.
+            </div>
+            <div class="form-group">
+              <label for="petType">Pet Type *</label>
+              <select id="petType" class="input-field" [(ngModel)]="petType" name="petType" required>
+                <option value="" disabled>Select pet type</option>
+                @for (option of petTypeOptions; track option.value) {
+                  <option [value]="option.value">{{ option.label }}</option>
+                }
+              </select>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="seekerBreed">Preferred Breed</label>
+                <input id="seekerBreed" type="text" class="input-field" [(ngModel)]="breed" name="seekerBreed" placeholder="e.g., Shih Tzu, mixed small, or Any" />
+              </div>
+              <div class="form-group">
+                <label for="seekerAge">Preferred Age</label>
+                <input id="seekerAge" type="text" class="input-field" [(ngModel)]="age" name="seekerAge" placeholder="e.g., Puppy, 1–3 years, Senior OK" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="size">Preferred Size</label>
+                <select id="size" class="input-field" [(ngModel)]="size" name="size">
+                  <option value="">No preference</option>
+                  @for (option of sizeOptions; track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                  }
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="sex">Preferred Sex</label>
+                <select id="sex" class="input-field" [(ngModel)]="sex" name="sex">
+                  <option value="">No preference</option>
+                  @for (option of sexOptions; track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="seekerHealth">Health / Special Needs</label>
+              <textarea id="seekerHealth" class="input-field" [(ngModel)]="healthCondition" name="seekerHealth" placeholder="e.g., OK with minor conditions, needs low-allergen coat..."></textarea>
+            </div>
+            <div class="form-group">
+              <label for="seekerRequirements">Your Home &amp; Preferences</label>
+              <textarea id="seekerRequirements" class="input-field" [(ngModel)]="adoptionRequirements" name="seekerRequirements" placeholder="Living situation, other pets, kids, experience..."></textarea>
             </div>
           }
 
@@ -339,6 +401,16 @@ import { PostType, UrgencyLevel, EventCategory, MAX_POST_IMAGES } from '../../co
       color: #4C1D95;
     }
 
+    .seeker-banner {
+      background: #FCE7F3;
+      color: #9D174D;
+      padding: 0.75rem 1rem;
+      border-radius: var(--radius);
+      font-size: 0.8125rem;
+      line-height: 1.45;
+      border-left: 3px solid #DB2777;
+    }
+
     @media (max-width: 600px) {
       .form-row {
         grid-template-columns: 1fr;
@@ -358,8 +430,26 @@ export class CreatePostComponent {
     { value: 'lost', label: 'Lost Pet' },
     { value: 'found', label: 'Found Pet' },
     { value: 'rescue', label: 'Rescue Animal' },
-    { value: 'adoption', label: 'Adoption' },
+    { value: 'adoption', label: 'Adoption (Pet Available)' },
+    { value: 'adoption-seeking', label: 'Looking for Adoption' },
     { value: 'event', label: 'Propose Event / Program' }
+  ];
+  petTypeOptions: { value: PetType; label: string }[] = [
+    { value: 'dog', label: 'Dog' },
+    { value: 'cat', label: 'Cat' },
+    { value: 'bird', label: 'Bird' },
+    { value: 'other', label: 'Other' }
+  ];
+  sizeOptions: { value: PetSize; label: string }[] = [
+    { value: 'small', label: 'Small' },
+    { value: 'medium', label: 'Medium' },
+    { value: 'large', label: 'Large' },
+    { value: 'any', label: 'Any size' }
+  ];
+  sexOptions: { value: PetSex; label: string }[] = [
+    { value: 'male', label: 'Male' },
+    { value: 'female', label: 'Female' },
+    { value: 'any', label: 'Any' }
   ];
   eventCategoryOptions: { value: EventCategory; label: string }[] = [
     { value: 'dog-show', label: 'Dog Show' },
@@ -379,6 +469,7 @@ export class CreatePostComponent {
       found: 'Report Found Pet',
       rescue: 'Report Rescue Animal',
       adoption: 'Post Pet for Adoption',
+      'adoption-seeking': 'Post: Looking for Adoption',
       event: 'Propose an Event or Program'
     };
     return titles[this.selectedType];
@@ -391,6 +482,7 @@ export class CreatePostComponent {
       found: 'Help reunite a found pet with its owner',
       rescue: 'Report an animal that needs urgent help',
       adoption: 'List a pet for adoption to find them a home',
+      'adoption-seeking': 'Share what kind of pet you hope to adopt so rescuers and owners can reach out',
       event: 'Submit your dog show, pet show, fundraiser, or program for community review'
     };
     return descs[this.selectedType];
@@ -403,8 +495,11 @@ export class CreatePostComponent {
   date = new Date().toISOString().split('T')[0];
   contactInfo = '';
   urgencyLevel: UrgencyLevel | '' = '';
+  petType: PetType | '' = '';
   breed = '';
   age = '';
+  size: PetSize | '' = '';
+  sex: PetSex | '' = '';
   healthCondition = '';
   adoptionRequirements = '';
   eventName = '';
@@ -468,8 +563,11 @@ export class CreatePostComponent {
       date: this.date,
       contactInfo: this.contactInfo,
       urgencyLevel: this.urgencyLevel || undefined,
+      petType: this.petType || undefined,
       breed: this.breed || undefined,
       age: this.age || undefined,
+      size: this.size || undefined,
+      sex: this.sex || undefined,
       healthCondition: this.healthCondition || undefined,
       adoptionRequirements: this.adoptionRequirements || undefined,
       eventName: this.eventName || undefined,
@@ -486,7 +584,14 @@ export class CreatePostComponent {
         ? 'Event proposed! It will appear in the feed once an admin approves it.'
         : 'Post created successfully!';
       this.success.set(successMsg);
-      const target = this.selectedType === 'event' ? '/events' : '/feed';
+      const target =
+        this.selectedType === 'event'
+          ? '/events'
+          : this.selectedType === 'adoption-seeking'
+            ? '/looking-for-adoption'
+            : this.selectedType === 'adoption'
+              ? '/adoption'
+              : '/feed';
       setTimeout(() => this.router.navigate([target]), 1200);
     } else {
       this.error.set(result.error || 'Failed to create post');

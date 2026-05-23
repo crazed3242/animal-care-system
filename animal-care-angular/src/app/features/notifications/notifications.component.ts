@@ -3,7 +3,9 @@ import { Router } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { NavbarComponent } from '../../shared/navbar/navbar.component';
 import { NotificationService } from '../../core/services/notification.service';
+import { PostService } from '../../core/services/post.service';
 import type { Notification, NotificationType } from '../../core/models/notification.model';
+import { notificationPath, routeForPostType } from '../../core/models/notification.model';
 
 @Component({
   selector: 'app-notifications',
@@ -164,13 +166,26 @@ import type { Notification, NotificationType } from '../../core/models/notificat
 export class NotificationsComponent implements OnInit {
   notificationService = inject(NotificationService);
   private router = inject(Router);
+  private postService = inject(PostService);
 
   ngOnInit(): void {
     this.notificationService.markAllRead();
   }
 
   handleNotificationClick(item: Notification): void {
-    void this.router.navigateByUrl(item.linkRoute);
+    const path = this.resolvePath(item);
+    void this.router.navigate([path], item.postId ? { queryParams: { postId: item.postId } } : {});
+  }
+
+  private resolvePath(item: Notification): string {
+    if (item.linkRoute) {
+      return notificationPath(item.linkRoute);
+    }
+    if (item.postId) {
+      const post = this.postService.getPostById(item.postId);
+      if (post) return routeForPostType(post.type);
+    }
+    return '/feed';
   }
 
   iconFor(type: NotificationType): string {

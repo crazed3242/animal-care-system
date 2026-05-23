@@ -161,6 +161,7 @@ import { RouterLink } from '@angular/router';
               <button class="btn btn-sm" [class.btn-primary]="postFilter() === 'found'" [class.btn-outline]="postFilter() !== 'found'" (click)="postFilter.set('found')">Found</button>
               <button class="btn btn-sm" [class.btn-primary]="postFilter() === 'rescue'" [class.btn-outline]="postFilter() !== 'rescue'" (click)="postFilter.set('rescue')">Rescue</button>
               <button class="btn btn-sm" [class.btn-primary]="postFilter() === 'adoption'" [class.btn-outline]="postFilter() !== 'adoption'" (click)="postFilter.set('adoption')">Adoption</button>
+              <button class="btn btn-sm" [class.btn-primary]="postFilter() === 'adoption-seeking'" [class.btn-outline]="postFilter() !== 'adoption-seeking'" (click)="postFilter.set('adoption-seeking')">Looking</button>
               <button class="btn btn-sm" [class.btn-primary]="postFilter() === 'event'" [class.btn-outline]="postFilter() !== 'event'" (click)="postFilter.set('event')">Event</button>
             </div>
             <div class="admin-posts-list">
@@ -513,6 +514,7 @@ import { RouterLink } from '@angular/router';
                           <span class="badge badge-found">Found {{ userPostCountByType(user.id, 'found') }}</span>
                           <span class="badge badge-rescue">Rescue {{ userPostCountByType(user.id, 'rescue') }}</span>
                           <span class="badge badge-adoption">Adoption {{ userPostCountByType(user.id, 'adoption') }}</span>
+                          <span class="badge badge-adoption-seeking">Looking {{ userPostCountByType(user.id, 'adoption-seeking') }}</span>
                           <span class="badge badge-event">Events {{ userPostCountByType(user.id, 'event') }}</span>
                         </div>
                       </div>

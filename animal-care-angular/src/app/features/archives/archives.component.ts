@@ -32,6 +32,7 @@ import { canViewArchivedPost } from '../../core/utils/post-visibility';
           <button class="btn btn-sm" [class.btn-primary]="filter() === 'found'" [class.btn-outline]="filter() !== 'found'" (click)="filter.set('found')">Found</button>
           <button class="btn btn-sm" [class.btn-primary]="filter() === 'rescue'" [class.btn-outline]="filter() !== 'rescue'" (click)="filter.set('rescue')">Rescue</button>
           <button class="btn btn-sm" [class.btn-primary]="filter() === 'adoption'" [class.btn-outline]="filter() !== 'adoption'" (click)="filter.set('adoption')">Adoption</button>
+          <button class="btn btn-sm" [class.btn-primary]="filter() === 'adoption-seeking'" [class.btn-outline]="filter() !== 'adoption-seeking'" (click)="filter.set('adoption-seeking')">Looking</button>
           <button class="btn btn-sm" [class.btn-primary]="filter() === 'event'" [class.btn-outline]="filter() !== 'event'" (click)="filter.set('event')">Events</button>
         </div>
         <input

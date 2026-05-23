@@ -1,5 +1,5 @@
 import { Component, inject, computed } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { PostService } from '../../core/services/post.service';
 import { CommentService } from '../../core/services/comment.service';
 import { MessageService } from '../../core/services/message.service';
@@ -13,7 +13,7 @@ import { AuthService } from '../../core/services/auth.service';
 @Component({
   selector: 'app-adoption',
   standalone: true,
-  imports: [PostCardComponent, NavbarComponent],
+  imports: [PostCardComponent, NavbarComponent, RouterLink],
   template: `
     <app-navbar />
 
@@ -23,6 +23,12 @@ import { AuthService } from '../../core/services/auth.service';
           <h1>Pets for Adoption</h1>
           <p>Find your perfect companion. Use <strong>Submit adoption request</strong> to apply; <strong>Message</strong> is for questions only.</p>
         </div>
+        <a routerLink="/create-post/adoption" class="btn btn-primary">+ Post Pet for Adoption</a>
+      </div>
+
+      <div class="page-tabs">
+        <span class="tab-active">Pets for Adoption</span>
+        <a routerLink="/looking-for-adoption" class="btn btn-outline btn-sm">People Looking to Adopt</a>
       </div>
 
       <div class="posts-grid">
@@ -68,6 +74,24 @@ import { AuthService } from '../../core/services/auth.service';
     .category-header p {
       color: var(--text-muted);
       margin-top: 0.25rem;
+      max-width: 36rem;
+    }
+
+    .page-tabs {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .tab-active {
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+      padding: 0.375rem 0.75rem;
+      background: var(--bg-secondary);
+      border-radius: var(--radius);
     }
 
     .posts-grid {

@@ -240,6 +240,11 @@ textarea.input-field {
   color: #2563EB;
 }
 
+.badge-adoption-seeking {
+  background: #FCE7F3;
+  color: #BE185D;
+}
+
 .badge-event {
   background: #EDE9FE;
   color: #5B21B6;
@@ -268,6 +273,13 @@ textarea.input-field {
 .badge-resolved {
   background: #D1FAE5;
   color: #059669;
+}
+
+.post-highlight {
+  outline: 3px solid var(--primary);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.25);
+  transition: outline-color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .container {

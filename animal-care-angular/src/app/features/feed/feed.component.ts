@@ -33,7 +33,10 @@ import { isPostActive } from '../../core/utils/post-visibility';
                 Report Rescue
               </a>
               <a routerLink="/create-post/adoption" class="sidebar-link">
-                Post for Adoption
+                Post Pet for Adoption
+              </a>
+              <a routerLink="/create-post/adoption-seeking" class="sidebar-link sidebar-link-seeking">
+                Looking for Adoption
               </a>
               <a routerLink="/create-post/event" class="sidebar-link sidebar-link-event">
                 Propose Event / Program
@@ -49,6 +52,7 @@ import { isPostActive } from '../../core/utils/post-visibility';
               <button class="btn btn-sm" [class.btn-primary]="filter() === 'found'" [class.btn-outline]="filter() !== 'found'" (click)="filter.set('found')">Found</button>
               <button class="btn btn-sm" [class.btn-primary]="filter() === 'rescue'" [class.btn-outline]="filter() !== 'rescue'" (click)="filter.set('rescue')">Rescue</button>
               <button class="btn btn-sm" [class.btn-primary]="filter() === 'adoption'" [class.btn-outline]="filter() !== 'adoption'" (click)="filter.set('adoption')">Adoption</button>
+              <button class="btn btn-sm" [class.btn-primary]="filter() === 'adoption-seeking'" [class.btn-outline]="filter() !== 'adoption-seeking'" (click)="filter.set('adoption-seeking')">Looking</button>
               <button class="btn btn-sm" [class.btn-primary]="filter() === 'event'" [class.btn-outline]="filter() !== 'event'" (click)="filter.set('event')">Events</button>
             </div>
           </div>
@@ -157,6 +161,15 @@ import { isPostActive } from '../../core/utils/post-visibility';
       color: #4C1D95;
     }
 
+    .sidebar-link-seeking {
+      color: #BE185D;
+    }
+
+    .sidebar-link-seeking:hover {
+      background: #FCE7F3;
+      color: #9D174D;
+    }
+
     .filter-buttons {
       display: flex;
       flex-wrap: wrap;
@@ -248,7 +261,12 @@ export class FeedComponent {
             p.userName,
             p.contactInfo,
             p.breed,
-            p.healthCondition
+            p.age,
+            p.petType,
+            p.size,
+            p.sex,
+            p.healthCondition,
+            p.adoptionRequirements
           ]
             .filter(Boolean)
             .join(' ')

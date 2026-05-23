@@ -77,6 +77,10 @@ export class PostService {
       if (!request.age?.trim()) return { success: false, error: 'Age is required for adoption posts' };
     }
 
+    if (request.type === 'adoption-seeking') {
+      if (!request.petType) return { success: false, error: 'Pet type is required' };
+    }
+
     if (request.type === 'event') {
       if (!request.eventName?.trim()) return { success: false, error: 'Event name is required' };
       if (!request.eventCategory) return { success: false, error: 'Event category is required' };
@@ -102,8 +106,11 @@ export class PostService {
       contactInfo: request.contactInfo.trim(),
       resolved: false,
       urgencyLevel: request.urgencyLevel,
+      petType: request.petType,
       breed: request.breed,
       age: request.age,
+      size: request.size,
+      sex: request.sex,
       healthCondition: request.healthCondition,
       adoptionRequirements: request.adoptionRequirements,
       reservationStatus: request.type === 'adoption' ? 'available' : undefined,

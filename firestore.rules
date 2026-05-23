@@ -48,7 +48,7 @@ service cloud.firestore {
     match /posts/{postId} {
       allow read: if true;
       allow create: if request.resource.data.id == postId
-                    && request.resource.data.type in ['lost', 'found', 'rescue', 'adoption', 'event']
+                    && request.resource.data.type in ['lost', 'found', 'rescue', 'adoption', 'adoption-seeking', 'event']
                     && request.resource.data.userId is string
                     && request.resource.data.description is string
                     && request.resource.data.description.size() > 0

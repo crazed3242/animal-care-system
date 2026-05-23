@@ -1,5 +1,8 @@
-export type PostType = 'lost' | 'found' | 'rescue' | 'adoption' | 'event';
+export type PostType = 'lost' | 'found' | 'rescue' | 'adoption' | 'adoption-seeking' | 'event';
 export type UrgencyLevel = 'low' | 'medium' | 'high';
+export type PetType = 'dog' | 'cat' | 'bird' | 'other';
+export type PetSize = 'small' | 'medium' | 'large' | 'any';
+export type PetSex = 'male' | 'female' | 'any';
 export type ReservationStatus = 'available' | 'reserved' | 'adopted';
 export type EventCategory =
   | 'dog-show'
@@ -28,6 +31,48 @@ export function getPostImageUrls(post: Pick<Post, 'imageUrl' | 'imageUrls'>): st
   return [];
 }
 
+/** Human-readable label for post type badges. */
+export function formatPostTypeLabel(type: PostType): string {
+  const labels: Record<PostType, string> = {
+    lost: 'Lost',
+    found: 'Found',
+    rescue: 'Rescue',
+    adoption: 'For Adoption',
+    'adoption-seeking': 'Looking for Adoption',
+    event: 'Event'
+  };
+  return labels[type];
+}
+
+export function formatPetTypeLabel(value: PetType): string {
+  const labels: Record<PetType, string> = {
+    dog: 'Dog',
+    cat: 'Cat',
+    bird: 'Bird',
+    other: 'Other'
+  };
+  return labels[value];
+}
+
+export function formatPetSizeLabel(value: PetSize): string {
+  const labels: Record<PetSize, string> = {
+    small: 'Small',
+    medium: 'Medium',
+    large: 'Large',
+    any: 'Any size'
+  };
+  return labels[value];
+}
+
+export function formatPetSexLabel(value: PetSex): string {
+  const labels: Record<PetSex, string> = {
+    male: 'Male',
+    female: 'Female',
+    any: 'Any'
+  };
+  return labels[value];
+}
+
 export interface Post {
   id: string;
   type: PostType;
@@ -43,8 +88,11 @@ export interface Post {
   contactInfo: string;
   resolved: boolean;
   urgencyLevel?: UrgencyLevel;
+  petType?: PetType;
   breed?: string;
   age?: string;
+  size?: PetSize;
+  sex?: PetSex;
   healthCondition?: string;
   adoptionRequirements?: string;
   reservationStatus?: ReservationStatus;
@@ -77,8 +125,11 @@ export interface CreatePostRequest {
   date: string;
   contactInfo: string;
   urgencyLevel?: UrgencyLevel;
+  petType?: PetType;
   breed?: string;
   age?: string;
+  size?: PetSize;
+  sex?: PetSex;
   healthCondition?: string;
   adoptionRequirements?: string;
   eventName?: string;

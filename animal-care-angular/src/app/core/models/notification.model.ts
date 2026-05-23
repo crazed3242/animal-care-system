@@ -23,6 +23,12 @@ export interface Notification {
   dedupeKey?: string;
 }
 
+export function notificationPath(linkRoute: string | undefined): string {
+  const route = (linkRoute || '/feed').trim();
+  if (!route) return '/feed';
+  return route.startsWith('/') ? route.split('?')[0] : `/${route.split('?')[0]}`;
+}
+
 export function routeForPostType(type: PostType): string {
   switch (type) {
     case 'lost':
@@ -32,6 +38,8 @@ export function routeForPostType(type: PostType): string {
       return '/rescue';
     case 'adoption':
       return '/adoption';
+    case 'adoption-seeking':
+      return '/looking-for-adoption';
     case 'event':
       return '/events';
     default:
