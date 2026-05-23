@@ -1,5 +1,6 @@
 import { Component, inject, signal, computed } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { getFocusedPostId, withFocusedPost } from '../../core/utils/post-list-focus';
 import { PostService } from '../../core/services/post.service';
 import { AuthService } from '../../core/services/auth.service';
 import { PostCardComponent } from '../../shared/post-card/post-card.component';
@@ -125,6 +126,7 @@ import { canViewArchivedPost } from '../../core/utils/post-visibility';
 export class ArchivesComponent {
   postService = inject(PostService);
   authService = inject(AuthService);
+  private router = inject(Router);
 
   filter = signal<PostType | 'all'>('all');
   searchQuery = signal('');
@@ -146,11 +148,12 @@ export class ArchivesComponent {
         })
       : typeFiltered;
 
-    return [...searchFiltered].sort((a, b) => {
+    const sorted = [...searchFiltered].sort((a, b) => {
       const aTime = a.archivedAt || a.updatedAt;
       const bTime = b.archivedAt || b.updatedAt;
       return new Date(bTime).getTime() - new Date(aTime).getTime();
     });
+    return withFocusedPost(sorted, getFocusedPostId(this.router), id => this.postService.getPostById(id));
   });
 
   onSearchInput(event: Event): void {

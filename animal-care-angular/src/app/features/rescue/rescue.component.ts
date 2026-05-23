@@ -7,6 +7,7 @@ import { PostCardComponent } from '../../shared/post-card/post-card.component';
 import { NavbarComponent } from '../../shared/navbar/navbar.component';
 import { Post } from '../../core/models/post.model';
 import { navigateToMessageFromPost } from '../../core/utils/message-navigation';
+import { getFocusedPostId, withFocusedPost } from '../../core/utils/post-list-focus';
 import { isPostActive } from '../../core/utils/post-visibility';
 import { AuthService } from '../../core/services/auth.service';
 
@@ -129,12 +130,13 @@ export class RescueComponent {
       .filter(p => isPostActive(p, viewer));
     const f = this.filter();
     const filtered = f === 'all' ? posts : posts.filter(p => p.urgencyLevel === f);
-    return [...filtered].sort((a, b) => {
+    const sorted = [...filtered].sort((a, b) => {
       const urgencyOrder = { high: 0, medium: 1, low: 2 };
       const urgencyDiff = (urgencyOrder[a.urgencyLevel ?? 'low'] ?? 2) - (urgencyOrder[b.urgencyLevel ?? 'low'] ?? 2);
       if (urgencyDiff !== 0) return urgencyDiff;
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
+    return withFocusedPost(sorted, getFocusedPostId(this.router), id => this.postService.getPostById(id));
   });
 
   onResolve(postId: string): void {

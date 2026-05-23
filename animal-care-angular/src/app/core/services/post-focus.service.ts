@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { PostService } from './post.service';
+import { getFocusedPostId } from '../utils/post-list-focus';
 import { scrollAndHighlightPost } from '../utils/post-scroll';
 
 /**
@@ -38,11 +39,7 @@ export class PostFocusService {
   }
 
   private getPostIdFromRoute(): string | null {
-    let route = this.router.routerState.root;
-    while (route.firstChild) {
-      route = route.firstChild;
-    }
-    return route.snapshot.queryParamMap.get('postId');
+    return getFocusedPostId(this.router);
   }
 
   private clearPostIdQueryParam(): void {

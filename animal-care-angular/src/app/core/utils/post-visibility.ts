@@ -38,7 +38,7 @@ export function isPostActive(post: Post, ctx: PostViewerContext): boolean {
   if (isPostArchived(post)) {
     return false;
   }
-  if (ctx.isAuthorArchived?.(post.userId)) {
+  if (!ctx.isAdmin && ctx.isAuthorArchived?.(post.userId)) {
     return false;
   }
   return isPostVisibleToViewer(post, ctx);

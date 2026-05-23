@@ -7,6 +7,7 @@ import { PostCardComponent } from '../../shared/post-card/post-card.component';
 import { NavbarComponent } from '../../shared/navbar/navbar.component';
 import { Post, PetType, PetSize } from '../../core/models/post.model';
 import { navigateToMessageFromPost } from '../../core/utils/message-navigation';
+import { getFocusedPostId, withFocusedPost } from '../../core/utils/post-list-focus';
 import { isPostActive } from '../../core/utils/post-visibility';
 
 @Component({
@@ -233,7 +234,7 @@ export class LookingForAdoptionComponent {
     const size = this.sizeFilter();
     const q = this.searchQuery().trim().toLowerCase();
 
-    return this.postService.posts()
+    const sorted = this.postService.posts()
       .filter(p => p.type === 'adoption-seeking')
       .filter(p => isPostActive(p, viewer))
       .filter(p => petType === 'all' || p.petType === petType)
@@ -257,6 +258,7 @@ export class LookingForAdoptionComponent {
         return text.includes(q);
       })
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    return withFocusedPost(sorted, getFocusedPostId(this.router), id => this.postService.getPostById(id));
   });
 
   onSearchInput(event: Event): void {

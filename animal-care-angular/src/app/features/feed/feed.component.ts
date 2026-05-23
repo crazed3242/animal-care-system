@@ -8,6 +8,7 @@ import { PostCardComponent } from '../../shared/post-card/post-card.component';
 import { NavbarComponent } from '../../shared/navbar/navbar.component';
 import { Post, PostType } from '../../core/models/post.model';
 import { navigateToMessageFromPost } from '../../core/utils/message-navigation';
+import { getFocusedPostId, withFocusedPost } from '../../core/utils/post-list-focus';
 import { isPostActive } from '../../core/utils/post-visibility';
 
 @Component({
@@ -275,7 +276,10 @@ export class FeedComponent {
         })
       : typeFiltered;
 
-    return [...searchFiltered].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const sorted = [...searchFiltered].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+    return withFocusedPost(sorted, getFocusedPostId(this.router), id => this.postService.getPostById(id));
   });
 
   onSearchInput(event: Event): void {

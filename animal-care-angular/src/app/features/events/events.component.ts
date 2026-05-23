@@ -8,6 +8,7 @@ import { PostCardComponent } from '../../shared/post-card/post-card.component';
 import { NavbarComponent } from '../../shared/navbar/navbar.component';
 import { Post, EventStatus } from '../../core/models/post.model';
 import { navigateToMessageFromPost } from '../../core/utils/message-navigation';
+import { getFocusedPostId, withFocusedPost } from '../../core/utils/post-list-focus';
 import { isPostActive } from '../../core/utils/post-visibility';
 
 type StatusFilter = 'all' | EventStatus;
@@ -138,11 +139,12 @@ export class EventsComponent {
     const viewer = this.authService.getPostViewerContext();
     const status = this.statusFilter();
 
-    return this.postService.posts()
+    const sorted = this.postService.posts()
       .filter(p => p.type === 'event')
       .filter(p => isPostActive(p, viewer))
       .filter(p => status === 'all' ? true : p.eventStatus === status)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    return withFocusedPost(sorted, getFocusedPostId(this.router), id => this.postService.getPostById(id));
   });
 
   onResolve(postId: string): void {

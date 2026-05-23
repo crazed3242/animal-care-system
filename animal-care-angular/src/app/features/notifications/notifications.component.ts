@@ -5,7 +5,8 @@ import { NavbarComponent } from '../../shared/navbar/navbar.component';
 import { NotificationService } from '../../core/services/notification.service';
 import { PostService } from '../../core/services/post.service';
 import type { Notification, NotificationType } from '../../core/models/notification.model';
-import { notificationPath, routeForPostType } from '../../core/models/notification.model';
+import { notificationPath } from '../../core/models/notification.model';
+import { resolvePostViewTarget } from '../../core/utils/post-list-focus';
 
 @Component({
   selector: 'app-notifications',
@@ -183,7 +184,7 @@ export class NotificationsComponent implements OnInit {
     }
     if (item.postId) {
       const post = this.postService.getPostById(item.postId);
-      if (post) return routeForPostType(post.type);
+      if (post) return resolvePostViewTarget(post).path;
     }
     return '/feed';
   }

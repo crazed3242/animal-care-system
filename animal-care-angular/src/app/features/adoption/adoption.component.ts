@@ -1,5 +1,6 @@
 import { Component, inject, computed } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { getFocusedPostId, withFocusedPost } from '../../core/utils/post-list-focus';
 import { PostService } from '../../core/services/post.service';
 import { CommentService } from '../../core/services/comment.service';
 import { MessageService } from '../../core/services/message.service';
@@ -133,10 +134,11 @@ export class AdoptionComponent {
 
   filteredPosts = computed(() => {
     const viewer = this.authService.getPostViewerContext();
-    return this.postService.posts()
+    const sorted = this.postService.posts()
       .filter(p => p.type === 'adoption')
       .filter(p => isPostActive(p, viewer))
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    return withFocusedPost(sorted, getFocusedPostId(this.router), id => this.postService.getPostById(id));
   });
 
   onResolve(postId: string): void {

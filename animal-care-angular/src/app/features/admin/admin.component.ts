@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed } from '@angular/core';
+import { Component, HostListener, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
@@ -7,7 +7,7 @@ import { CommentService } from '../../core/services/comment.service';
 import { TransactionService } from '../../core/services/transaction.service';
 import { ReportService } from '../../core/services/report.service';
 import { POST_REPORT_REASON_LABELS } from '../../core/models/post-report.model';
-import { routeForPostType } from '../../core/models/notification.model';
+import { AdminPostDetailComponent } from './admin-post-detail/admin-post-detail.component';
 import { Post, PostType, ReservationStatus, getPostImageUrls, isPostArchived } from '../../core/models/post.model';
 import type { PostReport } from '../../core/models/post-report.model';
 import { Reservation } from '../../core/models/reservation.model';
@@ -17,7 +17,7 @@ import { RouterLink } from '@angular/router';
 @Component({
   selector: 'app-admin',
   standalone: true,
-  imports: [FormsModule, DatePipe, RouterLink],
+  imports: [FormsModule, DatePipe, RouterLink, AdminPostDetailComponent],
   template: `
     <div class="admin-page">
       <div class="admin-sidebar">
@@ -894,6 +894,28 @@ import { RouterLink } from '@angular/router';
         }
       </main>
     </div>
+
+    @if (reportPreviewPost(); as post) {
+      <div
+        class="admin-modal-backdrop"
+        role="presentation"
+        (click)="closeReportPreview()"
+      >
+        <div
+          class="admin-modal card"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-post-preview-title"
+          (click)="$event.stopPropagation()"
+        >
+          <div class="admin-modal-header">
+            <h2 id="admin-post-preview-title">Reported post</h2>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="closeReportPreview()">Close</button>
+          </div>
+          <app-admin-post-detail [post]="post" />
+        </div>
+      </div>
+    }
   `,
   styles: [`
     .admin-page {
@@ -1784,6 +1806,42 @@ import { RouterLink } from '@angular/router';
       .tx-stats { grid-template-columns: 1fr; }
     }
 
+    .admin-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 2rem 1rem;
+      overflow-y: auto;
+    }
+
+    .admin-modal {
+      width: min(100%, 720px);
+      max-height: calc(100vh - 4rem);
+      overflow-y: auto;
+      padding: 1.25rem 1.5rem;
+      margin: auto;
+    }
+
+    .admin-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .admin-modal-header h2 {
+      font-size: 1.125rem;
+      font-weight: 800;
+      margin: 0;
+    }
+
     @media (max-width: 768px) {
       .admin-page {
         grid-template-columns: 1fr;
@@ -1823,6 +1881,13 @@ export class AdminComponent {
   eventFilter = signal<'all' | 'proposed' | 'approved' | 'rejected'>('proposed');
   reportFilter = signal<'all' | 'pending' | 'dismissed' | 'actioned'>('pending');
   reportActionBusy = signal(false);
+  reportPreviewPostId = signal<string | null>(null);
+
+  reportPreviewPost = computed(() => {
+    const id = this.reportPreviewPostId();
+    if (!id) return null;
+    return this.postService.getPostById(id) ?? null;
+  });
 
   totalPosts = computed(() => this.postService.posts().length);
   lostCount = computed(() => this.postService.posts().filter(p => p.type === 'lost').length);
@@ -2068,8 +2133,23 @@ export class AdminComponent {
   }
 
   viewReportedPost(report: PostReport): void {
-    const route = routeForPostType(report.postType);
-    void this.router.navigate([route], { queryParams: { postId: report.postId } });
+    const post = this.postService.getPostById(report.postId);
+    if (!post) {
+      alert('This post no longer exists. It may have been deleted.');
+      return;
+    }
+    this.reportPreviewPostId.set(report.postId);
+  }
+
+  closeReportPreview(): void {
+    this.reportPreviewPostId.set(null);
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.reportPreviewPostId()) {
+      this.closeReportPreview();
+    }
   }
 
   async dismissReport(reportId: string): Promise<void> {
@@ -2078,6 +2158,7 @@ export class AdminComponent {
     const result = await this.reportService.dismissReport(reportId);
     this.reportActionBusy.set(false);
     if (!result.success) alert(result.error || 'Could not dismiss report.');
+    else this.closeReportPreview();
   }
 
   async actionReport(reportId: string): Promise<void> {
@@ -2088,6 +2169,7 @@ export class AdminComponent {
     const result = await this.reportService.actionReportDeletePost(reportId);
     this.reportActionBusy.set(false);
     if (!result.success) alert(result.error || 'Could not delete post.');
+    else this.closeReportPreview();
   }
 
   /** Exposed for admin template bindings. */
