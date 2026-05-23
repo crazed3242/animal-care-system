@@ -25,6 +25,10 @@ write in the app now flows through Firestore transactions or atomic batches.
 | Create post + audit log | `PostService.createPost` | `writeBatch` |
 | Delete post + comments + reservations + audit log | `PostService.deletePost` | `writeBatch` |
 | Mark conversation read | `MessageService.markAsRead` | `writeBatch` |
+| Delete conversation (all messages in thread) | `MessageService.deleteConversation` | `writeBatch` |
+| Delete single message (sender only) | `MessageService.deleteMessage` | `writeBatch` |
+| Report post | `ReportService.reportPost` | `setDoc` + audit `setDoc` |
+| Dismiss / action report | `ReportService.dismissReport` / `actionReportDeletePost` | `updateDoc` + `writeBatch` (delete) |
 
 ---
 
@@ -78,6 +82,17 @@ comments                     messages
 +----------------+           | read BOOL         |
                              | createdAt         |
                              +-------------------+
+
+post_reports (id = postId_reporterId)
++---------------------------+
+| id PK                     |
+| postId FK -> posts        |
+| reporterId FK -> users    |
+| reason ENUM               |
+| status ENUM pending|...   |
+| createdAt                 |
+| reviewedAt, reviewedBy    |
++---------------------------+
 ```
 
 ### Constraints

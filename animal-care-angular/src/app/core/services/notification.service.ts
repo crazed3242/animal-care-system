@@ -10,6 +10,8 @@ import {
 } from 'firebase/firestore';
 import type { Unsubscribe } from 'firebase/firestore';
 import type { Post, PostType } from '../models/post.model';
+import type { PostReport } from '../models/post-report.model';
+import { POST_REPORT_REASON_LABELS } from '../models/post-report.model';
 import type { Reservation } from '../models/reservation.model';
 import {
   Notification,
@@ -178,6 +180,25 @@ export class NotificationService {
       linkRoute: '/adoption',
       dedupeKey: `adoption_${decision}:${reservation.id}`
     });
+  }
+
+  notifyAdminsPostReport(post: Post, report: PostReport): void {
+    const adminIds = this.authService.getAdminUserIds();
+    const reasonLabel = POST_REPORT_REASON_LABELS[report.reason];
+
+    for (const adminId of adminIds) {
+      this.create({
+        userId: adminId,
+        type: 'post_report',
+        title: 'Post reported',
+        body: `${report.reporterName} reported a ${post.type} post: ${reasonLabel}`,
+        actorId: report.reporterId,
+        actorName: report.reporterName,
+        postId: post.id,
+        linkRoute: '/admin',
+        dedupeKey: `post_report:${report.id}:${adminId}`
+      });
+    }
   }
 
   notifyAdminsEventProposal(post: Post): void {

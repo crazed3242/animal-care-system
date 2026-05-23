@@ -188,7 +188,10 @@ export class PostService {
    * We piggyback the audit log row inside the same batch so the audit
    * trail is also rolled back on failure.
    */
-  deletePost(postId: string): { success: boolean; error?: string } {
+  async deletePost(
+    postId: string,
+    options?: { auditType?: 'POST_DELETE' | 'POST_REPORT_ACTION'; auditMessage?: string }
+  ): Promise<{ success: boolean; error?: string }> {
     const user = this.authService.currentUser();
     if (!user) return { success: false, error: 'Not logged in' };
 
@@ -202,57 +205,59 @@ export class PostService {
     const db = getDb();
     if (!db) return { success: false, error: 'Offline' };
 
-    void (async () => {
+    const auditType = options?.auditType ?? 'POST_DELETE';
+
+    try {
+      const [commentDocs, reservationDocs] = await Promise.all([
+        getDocs(query(collection(db, COMMENTS_COLLECTION), where('postId', '==', postId))),
+        getDocs(query(collection(db, RESERVATIONS_COLLECTION), where('postId', '==', postId)))
+      ]);
+
+      const batch = writeBatch(db);
+      batch.delete(doc(db, POSTS_COLLECTION, postId));
+      commentDocs.forEach(d => batch.delete(d.ref));
+      reservationDocs.forEach(d => batch.delete(d.ref));
+
+      const logId = generateId();
+      const defaultMessage = `Deleted post ${postId} and ${commentDocs.size} comment(s) + ${reservationDocs.size} reservation(s)`;
+      batch.set(doc(db, TRANSACTIONS_COLLECTION, logId), sanitize({
+        id: logId,
+        type: auditType,
+        outcome: 'COMMITTED',
+        actorId: user.id,
+        actorName: user.name,
+        message: options?.auditMessage ?? defaultMessage,
+        entities: [
+          { collection: POSTS_COLLECTION, docId: postId },
+          ...commentDocs.docs.map(d => ({ collection: COMMENTS_COLLECTION, docId: d.id })),
+          ...reservationDocs.docs.map(d => ({ collection: RESERVATIONS_COLLECTION, docId: d.id }))
+        ],
+        createdAt: new Date().toISOString()
+      }));
+
+      await batch.commit();
+      return { success: true };
+    } catch (err) {
+      console.error('[PostService] deletePost failed', err);
       try {
-        const [commentDocs, reservationDocs] = await Promise.all([
-          getDocs(query(collection(db, COMMENTS_COLLECTION), where('postId', '==', postId))),
-          getDocs(query(collection(db, RESERVATIONS_COLLECTION), where('postId', '==', postId)))
-        ]);
-
-        const batch = writeBatch(db);
-        batch.delete(doc(db, POSTS_COLLECTION, postId));
-        commentDocs.forEach(d => batch.delete(d.ref));
-        reservationDocs.forEach(d => batch.delete(d.ref));
-
         const logId = generateId();
-        batch.set(doc(db, TRANSACTIONS_COLLECTION, logId), sanitize({
+        await setDoc(doc(db, TRANSACTIONS_COLLECTION, logId), sanitize({
           id: logId,
-          type: 'POST_DELETE',
-          outcome: 'COMMITTED',
+          type: auditType,
+          outcome: 'ROLLED_BACK',
           actorId: user.id,
           actorName: user.name,
-          message: `Deleted post ${postId} and ${commentDocs.size} comment(s) + ${reservationDocs.size} reservation(s)`,
-          entities: [
-            { collection: POSTS_COLLECTION, docId: postId },
-            ...commentDocs.docs.map(d => ({ collection: COMMENTS_COLLECTION, docId: d.id })),
-            ...reservationDocs.docs.map(d => ({ collection: RESERVATIONS_COLLECTION, docId: d.id }))
-          ],
+          message: `Delete failed for post ${postId}`,
+          entities: [{ collection: POSTS_COLLECTION, docId: postId }],
+          errorReason: err instanceof Error ? err.message : 'unknown',
           createdAt: new Date().toISOString()
         }));
-
-        await batch.commit();
-      } catch (err) {
-        console.error('[PostService] deletePost failed', err);
-        try {
-          const logId = generateId();
-          await setDoc(doc(db, TRANSACTIONS_COLLECTION, logId), sanitize({
-            id: logId,
-            type: 'POST_DELETE',
-            outcome: 'ROLLED_BACK',
-            actorId: user.id,
-            actorName: user.name,
-            message: `Delete failed for post ${postId}`,
-            entities: [{ collection: POSTS_COLLECTION, docId: postId }],
-            errorReason: err instanceof Error ? err.message : 'unknown',
-            createdAt: new Date().toISOString()
-          }));
-        } catch {
-          /* swallow */
-        }
+      } catch {
+        /* swallow */
       }
-    })();
-
-    return { success: true };
+      const reason = err instanceof Error ? err.message : 'Failed to delete post';
+      return { success: false, error: reason };
+    }
   }
 
   /**

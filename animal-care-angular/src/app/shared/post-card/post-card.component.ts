@@ -14,6 +14,11 @@ import { Reservation } from '../../core/models/reservation.model';
 import { AuthService } from '../../core/services/auth.service';
 import { CommentService } from '../../core/services/comment.service';
 import { TransactionService } from '../../core/services/transaction.service';
+import { ReportService } from '../../core/services/report.service';
+import {
+  POST_REPORT_REASON_LABELS,
+  type PostReportReason
+} from '../../core/models/post-report.model';
 import { DatePipe } from '@angular/common';
 import { postDomId } from '../../core/utils/post-scroll';
 
@@ -190,6 +195,16 @@ import { postDomId } from '../../core/utils/post-scroll';
               Cancel request
             </button>
           }
+          @if (authService.currentUser() && !isArchived()) {
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm report-btn"
+              (click)="openReportModal()"
+              title="Report inappropriate or off-topic content"
+            >
+              Report
+            </button>
+          }
         }
         @if (!archiveMode && !isArchived() && post.type === 'event' && post.eventStatus === 'proposed' && authService.isAdmin()) {
           <button class="btn btn-primary btn-sm" (click)="approveEvent.emit(post.id)">
@@ -323,6 +338,59 @@ import { postDomId } from '../../core/utils/post-scroll';
               <button class="btn btn-primary btn-sm" (click)="submitComment()" [disabled]="!newComment.trim()">Post</button>
             </div>
           }
+        </div>
+      }
+
+      @if (showReportModal()) {
+        <div class="report-backdrop" role="dialog" aria-modal="true" aria-labelledby="report-dialog-title" (click)="closeReportModal()">
+          <div class="report-dialog card" (click)="$event.stopPropagation()">
+            <h3 id="report-dialog-title" class="report-title">Report post</h3>
+            <p class="report-hint">
+              Reports are reviewed by admins. Misuse may lead to account action.
+            </p>
+            <fieldset class="report-reasons">
+              <legend class="sr-only">Reason for report</legend>
+              @for (reason of reportReasons; track reason) {
+                <label class="report-reason">
+                  <input
+                    type="radio"
+                    name="reportReason"
+                    [value]="reason"
+                    [checked]="reportReason() === reason"
+                    (change)="reportReason.set(reason)"
+                  />
+                  {{ reportReasonLabels[reason] }}
+                </label>
+              }
+            </fieldset>
+            @if (reportReason() === 'other') {
+              <label class="report-details-label" for="report-details">Details</label>
+              <textarea
+                id="report-details"
+                class="input-field"
+                rows="3"
+                maxlength="500"
+                placeholder="Describe the issue…"
+                [(ngModel)]="reportDetails"
+              ></textarea>
+            }
+            @if (reportFeedback()) {
+              <p class="report-feedback" [class.report-error]="reportIsError()">{{ reportFeedback() }}</p>
+            }
+            <div class="report-actions">
+              <button type="button" class="btn btn-ghost btn-sm" (click)="closeReportModal()" [disabled]="reportBusy()">
+                Cancel
+              </button>
+              <button
+                type="button"
+                class="btn btn-danger btn-sm"
+                (click)="submitReport()"
+                [disabled]="reportBusy()"
+              >
+                {{ reportBusy() ? 'Submitting…' : 'Submit report' }}
+              </button>
+            </div>
+          </div>
         </div>
       }
 
@@ -839,6 +907,94 @@ import { postDomId } from '../../core/utils/post-scroll';
       color: var(--text-muted);
       font-size: 0.75rem;
     }
+
+    .report-btn {
+      color: var(--danger);
+      font-weight: 600;
+    }
+
+    .report-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 1rem;
+    }
+
+    .report-dialog {
+      width: 100%;
+      max-width: 420px;
+      padding: 1.25rem;
+    }
+
+    .report-title {
+      font-size: 1.125rem;
+      font-weight: 800;
+      margin-bottom: 0.375rem;
+    }
+
+    .report-hint {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+      line-height: 1.4;
+    }
+
+    .report-reasons {
+      border: none;
+      padding: 0;
+      margin: 0 0 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .report-reason {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.875rem;
+      cursor: pointer;
+    }
+
+    .report-details-label {
+      display: block;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      margin-bottom: 0.375rem;
+    }
+
+    .report-feedback {
+      font-size: 0.8125rem;
+      color: var(--primary-dark);
+      margin: 0.75rem 0 0;
+    }
+
+    .report-feedback.report-error {
+      color: var(--danger);
+    }
+
+    .report-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
   `]
 })
 export class PostCardComponent {
@@ -888,8 +1044,18 @@ export class PostCardComponent {
   authService = inject(AuthService);
   commentService = inject(CommentService);
   transactionService = inject(TransactionService);
+  private reportService = inject(ReportService);
+
+  readonly reportReasons: PostReportReason[] = ['inappropriate', 'offensive', 'off_topic', 'other'];
+  readonly reportReasonLabels = POST_REPORT_REASON_LABELS;
 
   showComments = signal(false);
+  showReportModal = signal(false);
+  reportReason = signal<PostReportReason>('inappropriate');
+  reportDetails = '';
+  reportBusy = signal(false);
+  reportFeedback = signal('');
+  reportIsError = signal(false);
   showImagePreview = signal(false);
   previewImageIndex = signal(0);
   showReserveForm = signal(false);
@@ -1037,5 +1203,45 @@ export class PostCardComponent {
     const result = await this.transactionService.rejectReservation(reservationId);
     this.txBusy.set(false);
     if (!result.success) this.txError.set(result.error || 'Reject failed.');
+  }
+
+  openReportModal(): void {
+    if (!this.authService.currentUser()) return;
+    this.reportFeedback.set('');
+    this.reportIsError.set(false);
+    this.reportReason.set('inappropriate');
+    this.reportDetails = '';
+    this.showReportModal.set(true);
+  }
+
+  closeReportModal(): void {
+    if (this.reportBusy()) return;
+    this.showReportModal.set(false);
+  }
+
+  submitReport(): void {
+    if (this.reportBusy()) return;
+
+    this.reportBusy.set(true);
+    this.reportFeedback.set('');
+    this.reportIsError.set(false);
+
+    const result = this.reportService.reportPost(
+      this.post,
+      this.reportReason(),
+      this.reportReason() === 'other' ? this.reportDetails : undefined
+    );
+
+    this.reportBusy.set(false);
+
+    if (result.success) {
+      this.reportFeedback.set('Report submitted. Our team will review it.');
+      this.reportIsError.set(false);
+      window.setTimeout(() => this.showReportModal.set(false), 1500);
+      return;
+    }
+
+    this.reportFeedback.set(result.error ?? 'Failed to submit report');
+    this.reportIsError.set(true);
   }
 }

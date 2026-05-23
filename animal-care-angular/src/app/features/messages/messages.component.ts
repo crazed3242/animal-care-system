@@ -97,6 +97,7 @@ interface PendingAttachment {
                 type="button"
                 class="btn btn-ghost btn-sm chat-back"
                 (click)="closeChat()"
+                [disabled]="isDeleting()"
                 aria-label="Back to conversations"
               >
                 ←
@@ -110,11 +111,76 @@ interface PendingAttachment {
                   }
                 </div>
               </div>
+              <div class="chat-header-actions">
+                @if (showDeleteConfirm()) {
+                  <span class="delete-prompt">Delete all messages?</span>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-danger"
+                    (click)="confirmDeleteConversation()"
+                    [disabled]="isDeleting()"
+                  >
+                    {{ isDeleting() ? 'Deleting…' : 'Delete' }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-ghost"
+                    (click)="cancelDeleteConfirm()"
+                    [disabled]="isDeleting()"
+                  >
+                    Cancel
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm chat-delete"
+                    (click)="requestDeleteConversation()"
+                    [disabled]="isDeleting()"
+                  >
+                    Delete
+                  </button>
+                }
+              </div>
             </div>
 
             <div class="chat-messages" #scrollContainer>
               @for (msg of chatMessages(); track msg.id) {
                 <div class="chat-bubble" [class.mine]="msg.senderId === authService.currentUser()?.id">
+                  @if (msg.senderId === authService.currentUser()?.id) {
+                    <div class="bubble-actions">
+                      @if (deletingMessageId() === msg.id) {
+                        <span class="bubble-deleting">Deleting…</span>
+                      } @else if (confirmDeleteMessageId() === msg.id) {
+                        <button
+                          type="button"
+                          class="bubble-action-btn bubble-action-danger"
+                          (click)="confirmDeleteMessage(msg.id)"
+                          aria-label="Confirm delete message"
+                        >
+                          Delete
+                        </button>
+                        <button
+                          type="button"
+                          class="bubble-action-btn"
+                          (click)="cancelDeleteMessage()"
+                          aria-label="Cancel delete message"
+                        >
+                          Cancel
+                        </button>
+                      } @else {
+                        <button
+                          type="button"
+                          class="bubble-action-btn"
+                          (click)="requestDeleteMessage(msg.id)"
+                          [disabled]="isDeleting() || !!deletingMessageId()"
+                          aria-label="Delete message"
+                          title="Delete message"
+                        >
+                          Delete
+                        </button>
+                      }
+                    </div>
+                  }
                   @if (msg.attachments?.length) {
                     <div class="bubble-attachments" [class.multi]="(msg.attachments?.length ?? 0) > 1">
                       @for (att of msg.attachments; track $index) {
@@ -196,7 +262,7 @@ interface PendingAttachment {
               <button
                 class="btn btn-primary"
                 (click)="sendMessage()"
-                [disabled]="!canSend()"
+                [disabled]="!canSend() || isDeleting()"
               >
                 Send
               </button>
@@ -369,6 +435,40 @@ interface PendingAttachment {
       flex-shrink: 0;
     }
 
+    .chat-header-actions {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      flex-shrink: 0;
+    }
+
+    .delete-prompt {
+      font-size: 0.75rem;
+      color: var(--danger);
+      white-space: nowrap;
+    }
+
+    .chat-delete {
+      color: var(--danger);
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+
+    .chat-delete:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.08);
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: white;
+      border: none;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      filter: brightness(0.92);
+    }
+
     .chat-back {
       display: none;
     }
@@ -412,12 +512,56 @@ interface PendingAttachment {
       border-radius: var(--radius-lg);
       background: white;
       box-shadow: var(--shadow-sm);
+      position: relative;
     }
 
     .chat-bubble.mine {
       align-self: flex-end;
       background: var(--primary);
       color: white;
+    }
+
+    .bubble-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.25rem;
+      margin-bottom: 0.25rem;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .chat-bubble.mine:hover .bubble-actions,
+    .chat-bubble.mine:focus-within .bubble-actions {
+      opacity: 1;
+    }
+
+    .bubble-action-btn {
+      border: none;
+      background: rgba(255, 255, 255, 0.2);
+      color: inherit;
+      font-size: 0.625rem;
+      font-weight: 600;
+      padding: 0.125rem 0.375rem;
+      border-radius: var(--radius);
+      cursor: pointer;
+    }
+
+    .bubble-action-btn:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.35);
+    }
+
+    .bubble-action-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .bubble-action-danger {
+      background: rgba(239, 68, 68, 0.85);
+    }
+
+    .bubble-deleting {
+      font-size: 0.625rem;
+      opacity: 0.85;
     }
 
     .bubble-attachments {
@@ -632,6 +776,10 @@ export class MessagesComponent implements OnInit, OnDestroy {
   chatMessages = signal<Message[]>([]);
   pendingAttachments = signal<PendingAttachment[]>([]);
   sendError = signal('');
+  showDeleteConfirm = signal(false);
+  isDeleting = signal(false);
+  confirmDeleteMessageId = signal<string | null>(null);
+  deletingMessageId = signal<string | null>(null);
   newMessage = '';
 
   constructor() {
@@ -686,12 +834,74 @@ export class MessagesComponent implements OnInit, OnDestroy {
   }
 
   closeChat(): void {
+    this.showDeleteConfirm.set(false);
+    this.confirmDeleteMessageId.set(null);
+    this.deletingMessageId.set(null);
     this.clearActiveConversation();
     void this.router.navigate(['/messages']);
   }
 
+  requestDeleteConversation(): void {
+    this.sendError.set('');
+    this.showDeleteConfirm.set(true);
+  }
+
+  cancelDeleteConfirm(): void {
+    this.showDeleteConfirm.set(false);
+  }
+
+  requestDeleteMessage(messageId: string): void {
+    this.sendError.set('');
+    this.confirmDeleteMessageId.set(messageId);
+  }
+
+  cancelDeleteMessage(): void {
+    this.confirmDeleteMessageId.set(null);
+  }
+
+  async confirmDeleteMessage(messageId: string): Promise<void> {
+    if (this.deletingMessageId()) return;
+
+    this.confirmDeleteMessageId.set(null);
+    this.deletingMessageId.set(messageId);
+    this.sendError.set('');
+
+    const result = await this.messageService.deleteMessage(messageId);
+    this.deletingMessageId.set(null);
+
+    if (!result.success) {
+      this.sendError.set(result.error ?? 'Failed to delete message');
+    }
+  }
+
+  async confirmDeleteConversation(): Promise<void> {
+    const conv = this.activeConversation();
+    if (!conv || this.isDeleting()) return;
+
+    this.isDeleting.set(true);
+    this.sendError.set('');
+
+    const result = await this.messageService.deleteConversation(
+      conv.otherUserId,
+      conv.postId
+    );
+
+    this.isDeleting.set(false);
+
+    if (result.success) {
+      this.showDeleteConfirm.set(false);
+      this.closeChat();
+      return;
+    }
+
+    this.sendError.set(result.error ?? 'Failed to delete conversation');
+  }
+
   selectConversation(conv: Conversation, markRead = true): void {
     this.sendError.set('');
+    this.showDeleteConfirm.set(false);
+    this.confirmDeleteMessageId.set(null);
+    this.deletingMessageId.set(null);
     this.pendingAttachments.set([]);
     this.activeConversationId.set(conv.id);
     this.activeConversation.set(conv);

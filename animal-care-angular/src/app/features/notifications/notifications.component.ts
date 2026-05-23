@@ -200,6 +200,8 @@ export class NotificationsComponent implements OnInit {
         return '❌';
       case 'event_proposal':
         return '📅';
+      case 'post_report':
+        return '🚩';
       default:
         return '🔔';
     }

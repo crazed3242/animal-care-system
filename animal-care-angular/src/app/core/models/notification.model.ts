@@ -5,7 +5,8 @@ export type NotificationType =
   | 'adoption_request'
   | 'adoption_approved'
   | 'adoption_rejected'
-  | 'event_proposal';
+  | 'event_proposal'
+  | 'post_report';
 
 export interface Notification {
   id: string;

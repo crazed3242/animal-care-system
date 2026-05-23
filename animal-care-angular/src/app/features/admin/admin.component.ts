@@ -5,7 +5,11 @@ import { AuthService } from '../../core/services/auth.service';
 import { PostService } from '../../core/services/post.service';
 import { CommentService } from '../../core/services/comment.service';
 import { TransactionService } from '../../core/services/transaction.service';
+import { ReportService } from '../../core/services/report.service';
+import { POST_REPORT_REASON_LABELS } from '../../core/models/post-report.model';
+import { routeForPostType } from '../../core/models/notification.model';
 import { Post, PostType, ReservationStatus, getPostImageUrls, isPostArchived } from '../../core/models/post.model';
+import type { PostReport } from '../../core/models/post-report.model';
 import { Reservation } from '../../core/models/reservation.model';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -51,6 +55,12 @@ import { RouterLink } from '@angular/router';
             Events
             @if (pendingEventCount() > 0) {
               <span class="nav-badge">{{ pendingEventCount() }}</span>
+            }
+          </button>
+          <button class="admin-nav-btn" [class.active]="activeTab() === 'reports'" (click)="activeTab.set('reports')">
+            Reports
+            @if (reportService.pendingReportCount() > 0) {
+              <span class="nav-badge">{{ reportService.pendingReportCount() }}</span>
             }
           </button>
           <button class="admin-nav-btn" [class.active]="activeTab() === 'transactions'" (click)="activeTab.set('transactions')">
@@ -776,6 +786,57 @@ import { RouterLink } from '@angular/router';
           </div>
         }
 
+        @if (activeTab() === 'reports') {
+          <div class="reports-section">
+            <h1>Post Reports</h1>
+            <p class="section-hint">
+              Community reports for inappropriate, offensive, or off-topic posts. Dismiss if no violation; delete the post if it breaks guidelines.
+            </p>
+            <div class="admin-filters">
+              <button class="btn btn-sm" [class.btn-primary]="reportFilter() === 'pending'" [class.btn-outline]="reportFilter() !== 'pending'" (click)="reportFilter.set('pending')">
+                Pending ({{ reportService.pendingReportCount() }})
+              </button>
+              <button class="btn btn-sm" [class.btn-primary]="reportFilter() === 'dismissed'" [class.btn-outline]="reportFilter() !== 'dismissed'" (click)="reportFilter.set('dismissed')">Dismissed</button>
+              <button class="btn btn-sm" [class.btn-primary]="reportFilter() === 'actioned'" [class.btn-outline]="reportFilter() !== 'actioned'" (click)="reportFilter.set('actioned')">Actioned</button>
+              <button class="btn btn-sm" [class.btn-primary]="reportFilter() === 'all'" [class.btn-outline]="reportFilter() !== 'all'" (click)="reportFilter.set('all')">All</button>
+            </div>
+            <div class="admin-reports-list">
+              @for (report of filteredReports(); track report.id) {
+                <div class="admin-report-item card">
+                  <div class="admin-report-header">
+                    <span class="badge badge-{{ report.postType }}">{{ report.postType }}</span>
+                    <span class="badge badge-report-{{ report.status }}">{{ report.status }}</span>
+                    <span class="badge badge-report-reason">{{ reportReasonLabel(report.reason) }}</span>
+                  </div>
+                  <p class="admin-report-snippet">"{{ report.postDescriptionSnippet }}"</p>
+                  <div class="admin-report-meta">
+                    <span>Reported by <strong>{{ report.reporterName }}</strong></span>
+                    <span>Post owner: <strong>{{ report.postOwnerName }}</strong></span>
+                    <span>{{ report.createdAt | date:'short' }}</span>
+                  </div>
+                  @if (report.details) {
+                    <p class="admin-report-details">Details: {{ report.details }}</p>
+                  }
+                  @if (report.reviewNote && report.status !== 'pending') {
+                    <p class="admin-report-review">Review: {{ report.reviewNote }}</p>
+                  }
+                  <div class="admin-report-actions">
+                    <button type="button" class="btn btn-outline btn-sm" (click)="viewReportedPost(report)">View post</button>
+                    @if (report.status === 'pending') {
+                      <button type="button" class="btn btn-ghost btn-sm" (click)="dismissReport(report.id)" [disabled]="reportActionBusy()">Dismiss</button>
+                      <button type="button" class="btn btn-danger btn-sm" (click)="actionReport(report.id)" [disabled]="reportActionBusy()">
+                        Delete post
+                      </button>
+                    }
+                  </div>
+                </div>
+              } @empty {
+                <p class="no-data">No reports in this category.</p>
+              }
+            </div>
+          </div>
+        }
+
         @if (activeTab() === 'transactions') {
           <div class="transactions-section">
             <h1>Transaction Log</h1>
@@ -1363,6 +1424,72 @@ import { RouterLink } from '@angular/router';
       text-align: center;
     }
 
+    .admin-reports-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      margin-top: 1rem;
+    }
+
+    .admin-report-item {
+      padding: 1rem 1.25rem;
+    }
+
+    .admin-report-header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.375rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .badge-report-pending {
+      background: rgba(245, 158, 11, 0.18);
+      color: #b45309;
+    }
+
+    .badge-report-dismissed {
+      background: rgba(107, 114, 128, 0.15);
+      color: #4b5563;
+    }
+
+    .badge-report-actioned {
+      background: rgba(239, 68, 68, 0.15);
+      color: #b91c1c;
+    }
+
+    .badge-report-reason {
+      background: rgba(99, 102, 241, 0.12);
+      color: #4338ca;
+    }
+
+    .admin-report-snippet {
+      font-size: 0.9375rem;
+      line-height: 1.4;
+      margin-bottom: 0.5rem;
+    }
+
+    .admin-report-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+    }
+
+    .admin-report-details,
+    .admin-report-review {
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+      margin-top: 0.5rem;
+    }
+
+    .admin-report-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+    }
+
     .admin-event-card {
       display: flex;
       flex-direction: column;
@@ -1684,15 +1811,18 @@ export class AdminComponent {
   postService = inject(PostService);
   commentService = inject(CommentService);
   transactionService = inject(TransactionService);
+  reportService = inject(ReportService);
   private router = inject(Router);
 
-  activeTab = signal<'overview' | 'posts' | 'archives' | 'comments' | 'users' | 'reservations' | 'events' | 'transactions'>('overview');
+  activeTab = signal<'overview' | 'posts' | 'archives' | 'comments' | 'users' | 'reservations' | 'events' | 'reports' | 'transactions'>('overview');
   postFilter = signal<string>('all');
   postSearchQuery = signal('');
   reservationFilter = signal<string>('all');
   adoptionListingFilter = signal<'all' | ReservationStatus>('all');
   txOutcomeFilter = signal<'all' | 'COMMITTED' | 'ROLLED_BACK' | 'retries'>('all');
   eventFilter = signal<'all' | 'proposed' | 'approved' | 'rejected'>('proposed');
+  reportFilter = signal<'all' | 'pending' | 'dismissed' | 'actioned'>('pending');
+  reportActionBusy = signal(false);
 
   totalPosts = computed(() => this.postService.posts().length);
   lostCount = computed(() => this.postService.posts().filter(p => p.type === 'lost').length);
@@ -1757,6 +1887,13 @@ export class AdminComponent {
     const f = this.eventFilter();
     const events = this.activeEventPosts();
     const filtered = f === 'all' ? events : events.filter(p => p.eventStatus === f);
+    return [...filtered].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  });
+
+  filteredReports = computed(() => {
+    const f = this.reportFilter();
+    const reports = this.reportService.reports();
+    const filtered = f === 'all' ? reports : reports.filter(r => r.status === f);
     return [...filtered].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   });
 
@@ -1918,10 +2055,39 @@ export class AdminComponent {
     }
   }
 
-  deletePost(postId: string): void {
-    if (confirm('Permanently delete this post and all related comments and reservations? This cannot be undone.')) {
-      this.postService.deletePost(postId);
+  async deletePost(postId: string): Promise<void> {
+    if (!confirm('Permanently delete this post and all related comments and reservations? This cannot be undone.')) {
+      return;
     }
+    const result = await this.postService.deletePost(postId);
+    if (!result.success) alert(result.error || 'Could not delete post.');
+  }
+
+  reportReasonLabel(reason: keyof typeof POST_REPORT_REASON_LABELS): string {
+    return POST_REPORT_REASON_LABELS[reason];
+  }
+
+  viewReportedPost(report: PostReport): void {
+    const route = routeForPostType(report.postType);
+    void this.router.navigate([route], { queryParams: { postId: report.postId } });
+  }
+
+  async dismissReport(reportId: string): Promise<void> {
+    if (!confirm('Dismiss this report? The post will remain visible.')) return;
+    this.reportActionBusy.set(true);
+    const result = await this.reportService.dismissReport(reportId);
+    this.reportActionBusy.set(false);
+    if (!result.success) alert(result.error || 'Could not dismiss report.');
+  }
+
+  async actionReport(reportId: string): Promise<void> {
+    if (!confirm('Delete this post permanently? This removes comments and reservations and cannot be undone.')) {
+      return;
+    }
+    this.reportActionBusy.set(true);
+    const result = await this.reportService.actionReportDeletePost(reportId);
+    this.reportActionBusy.set(false);
+    if (!result.success) alert(result.error || 'Could not delete post.');
   }
 
   /** Exposed for admin template bindings. */
