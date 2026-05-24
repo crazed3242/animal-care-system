@@ -57,6 +57,23 @@ export const userGuard: CanActivateFn = () => {
   return false;
 };
 
+/** Allows regular users and admins (e.g. viewing member profiles from the admin dashboard). */
+export const userOrAdminGuard: CanActivateFn = () => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
+
+  if (authService.isUser()) {
+    return blockArchivedUser(authService, router);
+  }
+
+  if (authService.isAdmin()) {
+    return true;
+  }
+
+  router.navigate(['/login']);
+  return false;
+};
+
 export const guestGuard: CanActivateFn = () => {
   const authService = inject(AuthService);
   const router = inject(Router);

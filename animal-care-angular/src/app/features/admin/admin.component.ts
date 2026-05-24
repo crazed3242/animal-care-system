@@ -8,16 +8,24 @@ import { TransactionService } from '../../core/services/transaction.service';
 import { ReportService } from '../../core/services/report.service';
 import { POST_REPORT_REASON_LABELS } from '../../core/models/post-report.model';
 import { AdminPostDetailComponent } from './admin-post-detail/admin-post-detail.component';
+import { AdminStatIconComponent, type AdminStatIconName } from './admin-stat-icon/admin-stat-icon.component';
 import { Post, PostType, ReservationStatus, getPostImageUrls, isPostArchived } from '../../core/models/post.model';
 import type { PostReport } from '../../core/models/post-report.model';
 import { Reservation } from '../../core/models/reservation.model';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
+interface OverviewStatItem {
+  label: string;
+  value: number;
+  icon: AdminStatIconName;
+  accentClass: string;
+}
+
 @Component({
   selector: 'app-admin',
   standalone: true,
-  imports: [FormsModule, DatePipe, RouterLink, AdminPostDetailComponent],
+  imports: [FormsModule, DatePipe, RouterLink, AdminPostDetailComponent, AdminStatIconComponent],
   template: `
     <div class="admin-page">
       <div class="admin-sidebar">
@@ -73,62 +81,149 @@ import { RouterLink } from '@angular/router';
       <main class="admin-main">
         @if (activeTab() === 'overview') {
           <div class="overview-section">
-            <h1>Dashboard Overview</h1>
-            <div class="stats-grid">
-              <div class="stat-card card">
-                <div class="stat-value">{{ totalPosts() }}</div>
-                <div class="stat-label">Total Posts</div>
+            <header class="overview-header">
+              <div class="overview-header-text">
+                <h1>Dashboard Overview</h1>
+                <p class="overview-subtitle">Monitor community activity and moderation at a glance.</p>
               </div>
-              <div class="stat-card card">
-                <div class="stat-value">{{ lostCount() }}</div>
-                <div class="stat-label">Lost Pets</div>
-              </div>
-              <div class="stat-card card">
-                <div class="stat-value">{{ foundCount() }}</div>
-                <div class="stat-label">Found Pets</div>
-              </div>
-              <div class="stat-card card">
-                <div class="stat-value">{{ rescueCount() }}</div>
-                <div class="stat-label">Rescues</div>
-              </div>
-              <div class="stat-card card">
-                <div class="stat-value">{{ adoptionCount() }}</div>
-                <div class="stat-label">Adoptions</div>
-              </div>
-              <div class="stat-card card">
-                <div class="stat-value">{{ eventCount() }}</div>
-                <div class="stat-label">Events</div>
-              </div>
-              <div class="stat-card card">
-                <div class="stat-value">{{ userCount() }}</div>
-                <div class="stat-label">Users</div>
-              </div>
-              <div class="stat-card card">
-                <div class="stat-value">{{ commentCount() }}</div>
-                <div class="stat-label">Comments</div>
-              </div>
-              <div class="stat-card card">
-                <div class="stat-value">{{ resolvedCount() }}</div>
-                <div class="stat-label">Resolved</div>
-              </div>
-            </div>
+              <p class="overview-date" aria-label="Today's date">{{ overviewDateLabel() }}</p>
+            </header>
 
-            <div class="recent-section">
-              <h2>Recent Posts</h2>
-              <div class="recent-list">
-                @for (post of recentPosts(); track post.id) {
-                  <div class="recent-item">
-                    <div class="recent-item-info">
-                      <span class="badge badge-{{ post.type }}">{{ post.type }}</span>
-                      <span class="recent-item-desc">{{ post.description }}</span>
-                      <span class="recent-item-author">by {{ post.userName }}</span>
-                    </div>
-                    <span class="recent-item-time">{{ post.createdAt | date:'short' }}</span>
+            @if (attentionItems().length > 0) {
+              <section class="overview-attention" aria-label="Needs attention">
+                <h2 class="overview-section-title">Needs attention</h2>
+                <div class="attention-grid">
+                  @for (item of attentionItems(); track item.tab) {
+                    <button
+                      type="button"
+                      class="attention-card card"
+                      [class.attention-card-urgent]="item.urgent"
+                      (click)="goToTab(item.tab)"
+                    >
+                      <span class="attention-count">{{ item.count }}</span>
+                      <span class="attention-label">{{ item.label }}</span>
+                      <span class="attention-cta">Review</span>
+                    </button>
+                  }
+                </div>
+              </section>
+            }
+
+            <section class="overview-metrics" aria-label="Key metrics">
+              <div class="overview-metrics-grid">
+                <div class="metric-hero card">
+                  <div class="metric-hero-body">
+                    <span class="metric-hero-label">Total active posts</span>
+                    <span class="metric-hero-value">{{ activePostCount() }}</span>
+                    <span class="metric-hero-meta">
+                      {{ resolvedCount() }} resolved · {{ archivedCount() }} archived
+                    </span>
                   </div>
-                } @empty {
-                  <p class="no-data">No posts yet</p>
-                }
+                  <div class="metric-hero-icon">
+                    <app-admin-stat-icon [statName]="'overview'" size="lg" />
+                  </div>
+                </div>
+
+                <div class="stats-grid stats-grid-all">
+                  @for (stat of allOverviewStats(); track stat.label) {
+                    <div class="stat-card card" [class]="stat.accentClass">
+                      <div class="stat-icon">
+                        <app-admin-stat-icon [statName]="stat.icon" />
+                      </div>
+                      <div class="stat-value">{{ stat.value }}</div>
+                      <div class="stat-label">{{ stat.label }}</div>
+                    </div>
+                  }
+                </div>
               </div>
+            </section>
+
+            <div class="overview-body">
+              <section class="overview-recent card" aria-label="Recent posts">
+                <div class="overview-panel-header">
+                  <h2 class="overview-panel-title">Recent Posts</h2>
+                  <button type="button" class="btn btn-outline btn-sm" (click)="goToTab('posts')">
+                    View all posts
+                  </button>
+                </div>
+                <div class="recent-list">
+                  @for (post of recentPosts(); track post.id) {
+                    <article class="recent-item" [class.recent-item-resolved]="post.resolved">
+                      <div class="recent-item-accent" [attr.data-type]="post.type" aria-hidden="true"></div>
+                      <div class="recent-item-main">
+                        <div class="recent-item-top">
+                          <span class="badge badge-{{ post.type }}">{{ post.type }}</span>
+                          @if (post.resolved) {
+                            <span class="badge badge-resolved">Resolved</span>
+                          }
+                          <time class="recent-item-time" [attr.datetime]="post.createdAt">
+                            {{ post.createdAt | date:'short' }}
+                          </time>
+                        </div>
+                        <p class="recent-item-desc">{{ recentPostTitle(post) }}</p>
+                        <p class="recent-item-meta">
+                          <span>{{ post.location }}</span>
+                          <span>by {{ post.userName }}</span>
+                        </p>
+                      </div>
+                    </article>
+                  } @empty {
+                    <p class="no-data no-data-compact">No posts yet</p>
+                  }
+                </div>
+              </section>
+
+              <aside class="overview-sidebar">
+                <section class="overview-breakdown card" aria-label="Posts by type">
+                  <h2 class="overview-panel-title">Posts by type</h2>
+                  <div class="breakdown-list">
+                    @for (row of postTypeBreakdown(); track row.type) {
+                      <div class="breakdown-row">
+                        <div class="breakdown-row-header">
+                          <span class="badge badge-{{ row.type }}">{{ row.type }}</span>
+                          <span class="breakdown-count">{{ row.count }}</span>
+                        </div>
+                        <div class="breakdown-bar-track" role="presentation">
+                          <div
+                            class="breakdown-bar-fill breakdown-fill-{{ row.type }}"
+                            [style.width.%]="row.percent"
+                          ></div>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                </section>
+
+                <section class="overview-quick card" aria-label="Quick actions">
+                  <h2 class="overview-panel-title">Quick actions</h2>
+                  <div class="quick-actions">
+                    <button type="button" class="quick-action-btn" (click)="goToTab('reports')">
+                      <span class="quick-action-label">Review reports</span>
+                      @if (reportService.pendingReportCount() > 0) {
+                        <span class="quick-action-badge">{{ reportService.pendingReportCount() }}</span>
+                      }
+                    </button>
+                    <button type="button" class="quick-action-btn" (click)="goToTab('events')">
+                      <span class="quick-action-label">Moderate events</span>
+                      @if (pendingEventCount() > 0) {
+                        <span class="quick-action-badge">{{ pendingEventCount() }}</span>
+                      }
+                    </button>
+                    <button type="button" class="quick-action-btn" (click)="goToTab('reservations')">
+                      <span class="quick-action-label">Adoption requests</span>
+                      @if (pendingAdoptionRequestCount() > 0) {
+                        <span class="quick-action-badge">{{ pendingAdoptionRequestCount() }}</span>
+                      }
+                    </button>
+                    <button type="button" class="quick-action-btn" (click)="goToTab('archives')">
+                      <span class="quick-action-label">Archived posts</span>
+                      @if (archivedCount() > 0) {
+                        <span class="quick-action-badge">{{ archivedCount() }}</span>
+                      }
+                    </button>
+                  </div>
+                </section>
+              </aside>
             </div>
           </div>
         }
@@ -466,7 +561,14 @@ import { RouterLink } from '@angular/router';
                       </span>
                     </div>
                     <div class="admin-user-actions">
-                      <a [routerLink]="['/profile', user.id]" class="btn btn-outline btn-sm">View profile</a>
+                      <button
+                        type="button"
+                        class="btn btn-outline btn-sm"
+                        [attr.aria-expanded]="expandedUserId() === user.id"
+                        (click)="openUserDetails(user.id)"
+                      >
+                        View profile
+                      </button>
                       @if (!user.archived) {
                         <button type="button" class="btn btn-outline btn-sm" (click)="archiveUser(user.id)">Archive</button>
                       } @else {
@@ -475,7 +577,11 @@ import { RouterLink } from '@angular/router';
                     </div>
                   </div>
 
-                  <details class="event-proposal-details">
+                  <details
+                    class="event-proposal-details"
+                    [open]="expandedUserId() === user.id"
+                    (toggle)="onUserDetailsToggle($event, user.id)"
+                  >
                     <summary class="event-proposal-summary">View full member details</summary>
                     <div class="event-proposal-body">
                       <div class="event-detail-grid">
@@ -988,6 +1094,8 @@ import { RouterLink } from '@angular/router';
     }
 
     .admin-main {
+      width: 100%;
+      min-width: 0;
       padding: 2rem;
       overflow-y: auto;
       max-height: 100vh;
@@ -999,81 +1107,470 @@ import { RouterLink } from '@angular/router';
       margin-bottom: 1.5rem;
     }
 
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    .overview-section {
+      display: flex;
+      flex-direction: column;
+      gap: 1.75rem;
+      width: 100%;
+    }
+
+    .overview-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
       gap: 1rem;
-      margin-bottom: 2rem;
+      flex-wrap: wrap;
     }
 
-    .stat-card {
-      padding: 1.25rem;
-      text-align: center;
+    .overview-header h1 {
+      margin-bottom: 0.25rem;
     }
 
-    .stat-icon {
-      font-size: 2rem;
-      margin-bottom: 0.5rem;
+    .overview-subtitle {
+      font-size: 0.9375rem;
+      color: var(--text-muted);
+      margin: 0;
+      max-width: 36rem;
     }
 
-    .stat-value {
-      font-size: 2rem;
+    .overview-date {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: white;
+      padding: 0.5rem 0.875rem;
+      border-radius: var(--radius-full);
+      box-shadow: var(--shadow-sm);
+      margin: 0;
+    }
+
+    .overview-section-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin: 0 0 0.75rem;
+    }
+
+    .attention-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      width: 100%;
+    }
+
+    .attention-card {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.25rem;
+      flex: 1 1 180px;
+      padding: 1rem 1.125rem;
+      text-align: left;
+      border: 1px solid var(--border);
+      transition: var(--transition);
+      cursor: pointer;
+    }
+
+    .attention-card:hover {
+      border-color: var(--primary);
+      box-shadow: var(--shadow-md);
+      transform: translateY(-1px);
+    }
+
+    .attention-card-urgent {
+      border-color: rgba(239, 68, 68, 0.35);
+      background: linear-gradient(135deg, #fff 0%, rgba(254, 242, 242, 0.9) 100%);
+    }
+
+    .attention-count {
+      font-size: 1.75rem;
       font-weight: 800;
       color: var(--primary-dark);
+      line-height: 1;
     }
 
-    .stat-label {
+    .attention-card-urgent .attention-count {
+      color: #b91c1c;
+    }
+
+    .attention-label {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .attention-cta {
+      font-size: 0.6875rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+      margin-top: 0.25rem;
+    }
+
+    .overview-metrics {
+      width: 100%;
+    }
+
+    .overview-metrics-grid {
+      display: grid;
+      grid-template-columns: minmax(240px, 280px) 1fr;
+      gap: 1rem;
+      width: 100%;
+      align-items: stretch;
+    }
+
+    .metric-hero {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1.25rem 1.5rem;
+      background: linear-gradient(135deg, #fff 0%, rgba(252, 211, 77, 0.12) 100%);
+      border: 1px solid rgba(245, 158, 11, 0.2);
+    }
+
+    .metric-hero-body {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .metric-hero-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .metric-hero-value {
+      font-size: 2.5rem;
+      font-weight: 800;
+      color: var(--primary-dark);
+      line-height: 1.1;
+    }
+
+    .metric-hero-meta {
       font-size: 0.8125rem;
       color: var(--text-muted);
       font-weight: 600;
     }
 
-    .recent-section h2, .posts-section h2 {
-      font-size: 1.25rem;
+    .metric-hero-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 3rem;
+      height: 3rem;
+      flex-shrink: 0;
+      border-radius: var(--radius);
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--primary-dark);
+    }
+
+    .stats-grid {
+      display: grid;
+      gap: 0.75rem;
+      width: 100%;
+    }
+
+    .stats-grid-all {
+      grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    }
+
+    .stat-card {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.5rem;
+      padding: 1rem 1.125rem;
+      min-height: 6.5rem;
+      border: 1px solid var(--border);
+    }
+
+    .stat-icon {
+      flex-shrink: 0;
+      width: 2.5rem;
+      height: 2.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius);
+      background: rgba(245, 158, 11, 0.12);
+      color: var(--primary-dark);
+    }
+
+    .stat-accent-lost .stat-icon { background: rgba(239, 68, 68, 0.12); color: #dc2626; }
+    .stat-accent-found .stat-icon { background: rgba(16, 185, 129, 0.12); color: #059669; }
+    .stat-accent-rescue .stat-icon { background: rgba(249, 115, 22, 0.12); color: #ea580c; }
+    .stat-accent-adoption .stat-icon { background: rgba(59, 130, 246, 0.12); color: #2563eb; }
+    .stat-accent-event .stat-icon { background: rgba(139, 92, 246, 0.12); color: #7c3aed; }
+    .stat-accent-resolved .stat-icon { background: rgba(107, 114, 128, 0.12); color: #4b5563; }
+    .stat-accent-users .stat-icon { background: rgba(14, 165, 233, 0.12); color: #0284c7; }
+    .stat-accent-comments .stat-icon { background: rgba(236, 72, 153, 0.12); color: #db2777; }
+    .stat-accent-archived .stat-icon { background: rgba(161, 98, 7, 0.12); color: #a16207; }
+
+    .stat-value {
+      font-size: 1.5rem;
       font-weight: 800;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .stat-label {
+      font-size: 0.6875rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .overview-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(280px, 22vw);
+      gap: 1.25rem;
+      align-items: start;
+      width: 100%;
+    }
+
+    .overview-recent {
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .overview-panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-soft, #fafafa);
+    }
+
+    .overview-panel-title {
+      font-size: 1rem;
+      font-weight: 800;
+      margin: 0;
+    }
+
+    .overview-sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .overview-breakdown,
+    .overview-quick {
+      padding: 1.125rem 1.25rem;
+    }
+
+    .overview-breakdown .overview-panel-title,
+    .overview-quick .overview-panel-title {
       margin-bottom: 1rem;
     }
 
-    .recent-list {
+    .breakdown-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.875rem;
+    }
+
+    .breakdown-row-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.375rem;
+    }
+
+    .breakdown-count {
+      font-size: 0.8125rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .breakdown-bar-track {
+      height: 6px;
+      background: var(--border);
+      border-radius: var(--radius-full);
+      overflow: hidden;
+    }
+
+    .breakdown-bar-fill {
+      height: 100%;
+      border-radius: var(--radius-full);
+      min-width: 4px;
+      transition: width 0.3s ease;
+    }
+
+    .breakdown-fill-lost { background: #ef4444; }
+    .breakdown-fill-found { background: #10b981; }
+    .breakdown-fill-rescue { background: #f97316; }
+    .breakdown-fill-adoption { background: #3b82f6; }
+    .breakdown-fill-adoption-seeking { background: #06b6d4; }
+    .breakdown-fill-event { background: #8b5cf6; }
+
+    .quick-actions {
       display: flex;
       flex-direction: column;
       gap: 0.5rem;
     }
 
-    .recent-item {
+    .quick-action-btn {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0.75rem 1rem;
-      background: white;
+      gap: 0.5rem;
+      padding: 0.625rem 0.75rem;
       border-radius: var(--radius);
-      box-shadow: var(--shadow-sm);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      background: var(--bg-soft, #f9fafb);
+      border: 1px solid var(--border);
+      text-align: left;
+      transition: var(--transition);
     }
 
-    .recent-item-info {
+    .quick-action-btn:hover {
+      border-color: var(--primary);
+      background: rgba(245, 158, 11, 0.08);
+      color: var(--primary-dark);
+    }
+
+    .quick-action-badge {
+      background: var(--danger);
+      color: white;
+      font-size: 0.6875rem;
+      font-weight: 700;
+      padding: 0.125rem 0.5rem;
+      border-radius: var(--radius-full);
+      min-width: 1.25rem;
+      text-align: center;
+    }
+
+    .recent-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .recent-item {
+      display: flex;
+      gap: 0;
+      border-bottom: 1px solid var(--border);
+      transition: background 0.15s ease;
+    }
+
+    .recent-item:last-child {
+      border-bottom: none;
+    }
+
+    .recent-item:hover {
+      background: rgba(245, 158, 11, 0.04);
+    }
+
+    .recent-item-resolved {
+      opacity: 0.72;
+    }
+
+    .recent-item-accent {
+      width: 4px;
+      flex-shrink: 0;
+      background: var(--primary);
+    }
+
+    .recent-item-accent[data-type='lost'] { background: #ef4444; }
+    .recent-item-accent[data-type='found'] { background: #10b981; }
+    .recent-item-accent[data-type='rescue'] { background: #f97316; }
+    .recent-item-accent[data-type='adoption'] { background: #3b82f6; }
+    .recent-item-accent[data-type='adoption-seeking'] { background: #06b6d4; }
+    .recent-item-accent[data-type='event'] { background: #8b5cf6; }
+
+    .recent-item-main {
+      flex: 1;
+      min-width: 0;
+      padding: 0.875rem 1.25rem;
+    }
+
+    .recent-item-top {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
-      min-width: 0;
+      flex-wrap: wrap;
+      gap: 0.375rem;
+      margin-bottom: 0.375rem;
+    }
+
+    .recent-item-top .recent-item-time {
+      margin-left: auto;
     }
 
     .recent-item-desc {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 400px;
       font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      margin: 0 0 0.375rem;
     }
 
-    .recent-item-author {
+    .recent-item-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1rem;
       font-size: 0.75rem;
       color: var(--text-muted);
+      margin: 0;
     }
 
     .recent-item-time {
-      font-size: 0.75rem;
+      font-size: 0.6875rem;
       color: var(--text-muted);
+      font-weight: 600;
       flex-shrink: 0;
+    }
+
+    .no-data-compact {
+      padding: 2rem 1.25rem;
+    }
+
+    .posts-section h2 {
+      font-size: 1.25rem;
+      font-weight: 800;
+      margin-bottom: 1rem;
+    }
+
+    @media (max-width: 900px) {
+      .overview-metrics-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .overview-body {
+        grid-template-columns: 1fr;
+      }
+
+      .overview-sidebar {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .stats-grid-all {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .overview-sidebar {
+        grid-template-columns: 1fr;
+      }
+
+      .attention-card {
+        flex: 1 1 100%;
+      }
     }
 
     .admin-posts-toolbar {
@@ -1907,14 +2404,68 @@ export class AdminComponent {
   userCount = computed(() => this.authService.getAllUsers().length);
   archivedUserCount = computed(() => this.authService.getArchivedUsers().length);
   userListFilter = signal<'active' | 'archived'>('active');
+  expandedUserId = signal<string | null>(null);
   commentCount = computed(() => this.commentService.comments().length);
+
+  activePostCount = computed(() =>
+    this.postService.posts().filter(p => !isPostArchived(p)).length
+  );
 
   recentPosts = computed(() =>
     [...this.postService.posts()]
       .filter(p => !isPostArchived(p))
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-      .slice(0, 10)
+      .slice(0, 8)
   );
+
+  contentStats = computed((): OverviewStatItem[] => [
+    { label: 'Lost Pets', value: this.lostCount(), icon: 'lost', accentClass: 'stat-accent-lost' },
+    { label: 'Found Pets', value: this.foundCount(), icon: 'found', accentClass: 'stat-accent-found' },
+    { label: 'Rescues', value: this.rescueCount(), icon: 'rescue', accentClass: 'stat-accent-rescue' },
+    { label: 'Adoptions', value: this.adoptionCount(), icon: 'adoption', accentClass: 'stat-accent-adoption' },
+    { label: 'Events', value: this.eventCount(), icon: 'event', accentClass: 'stat-accent-event' },
+    { label: 'Resolved', value: this.resolvedCount(), icon: 'resolved', accentClass: 'stat-accent-resolved' }
+  ]);
+
+  communityStats = computed((): OverviewStatItem[] => [
+    { label: 'Users', value: this.userCount(), icon: 'users', accentClass: 'stat-accent-users' },
+    { label: 'Comments', value: this.commentCount(), icon: 'comments', accentClass: 'stat-accent-comments' },
+    { label: 'Archived', value: this.archivedCount(), icon: 'archived', accentClass: 'stat-accent-archived' }
+  ]);
+
+  allOverviewStats = computed(() => [...this.contentStats(), ...this.communityStats()]);
+
+  attentionItems = computed(() => {
+    type AdminTab = 'overview' | 'posts' | 'archives' | 'comments' | 'users' | 'reservations' | 'events' | 'reports' | 'transactions';
+    const items: { label: string; count: number; tab: AdminTab; urgent: boolean }[] = [];
+    const pendingReports = this.reportService.pendingReportCount();
+    if (pendingReports > 0) {
+      items.push({ label: 'Pending reports', count: pendingReports, tab: 'reports', urgent: true });
+    }
+    const pendingEvents = this.pendingEventCount();
+    if (pendingEvents > 0) {
+      items.push({ label: 'Event proposals', count: pendingEvents, tab: 'events', urgent: false });
+    }
+    const pendingAdoptions = this.pendingAdoptionRequestCount();
+    if (pendingAdoptions > 0) {
+      items.push({ label: 'Adoption requests', count: pendingAdoptions, tab: 'reservations', urgent: false });
+    }
+    const archived = this.archivedCount();
+    if (archived > 0) {
+      items.push({ label: 'Archived posts', count: archived, tab: 'archives', urgent: false });
+    }
+    return items;
+  });
+
+  postTypeBreakdown = computed(() => {
+    const active = this.postService.posts().filter(p => !isPostArchived(p));
+    const types: PostType[] = ['lost', 'found', 'rescue', 'adoption', 'adoption-seeking', 'event'];
+    const max = Math.max(1, ...types.map(t => active.filter(p => p.type === t).length));
+    return types.map(type => {
+      const count = active.filter(p => p.type === type).length;
+      return { type, count, percent: Math.round((count / max) * 100) };
+    }).filter(row => row.count > 0);
+  });
 
   filteredAdminPosts = computed(() => {
     const f = this.postFilter();
@@ -2016,6 +2567,27 @@ export class AdminComponent {
     return value.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
   }
 
+  overviewDateLabel(): string {
+    return new Date().toLocaleDateString(undefined, {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric'
+    });
+  }
+
+  recentPostTitle(post: Post): string {
+    if (post.type === 'event' && post.eventName) {
+      return post.eventName;
+    }
+    const text = post.description.trim();
+    return text.length > 120 ? `${text.slice(0, 120)}…` : text;
+  }
+
+  goToTab(tab: 'overview' | 'posts' | 'archives' | 'comments' | 'users' | 'reservations' | 'events' | 'reports' | 'transactions'): void {
+    this.activeTab.set(tab);
+  }
+
   onPostSearchInput(event: Event): void {
     const target = event.target as HTMLInputElement | null;
     this.postSearchQuery.set(target?.value ?? '');
@@ -2106,6 +2678,15 @@ export class AdminComponent {
     if (confirm('Restore this post to active community feeds?')) {
       this.postService.restorePost(postId);
     }
+  }
+
+  openUserDetails(userId: string): void {
+    this.expandedUserId.set(userId);
+  }
+
+  onUserDetailsToggle(event: Event, userId: string): void {
+    const details = event.target as HTMLDetailsElement;
+    this.expandedUserId.set(details.open ? userId : null);
   }
 
   archiveUser(userId: string): void {

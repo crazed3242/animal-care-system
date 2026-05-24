@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { adminGuard, userGuard, guestGuard } from './core/guards/auth.guard';
+import { adminGuard, userGuard, userOrAdminGuard, guestGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
   {
@@ -78,12 +78,12 @@ export const routes: Routes = [
   },
   {
     path: 'profile',
-    canActivate: [userGuard],
+    canActivate: [userOrAdminGuard],
     loadComponent: () => import('./features/profile/profile.component').then(m => m.ProfileComponent)
   },
   {
     path: 'profile/:id',
-    canActivate: [userGuard],
+    canActivate: [userOrAdminGuard],
     loadComponent: () => import('./features/profile/profile.component').then(m => m.ProfileComponent)
   },
   {
