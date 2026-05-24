@@ -56,19 +56,13 @@ import type { UserProfile } from '../../core/models/user.model';
 
               @if (isOwnProfile()) {
                 <a routerLink="/archives" class="btn btn-outline btn-sm btn-block" style="margin-top: 0.75rem;">View Archives</a>
-                <div class="profile-edit">
-                  @if (editing()) {
-                    <div class="edit-form">
-                      <input type="text" class="input-field" [(ngModel)]="editName" placeholder="Your name" />
-                      <div class="edit-actions">
-                        <button class="btn btn-primary btn-sm" (click)="saveProfile()">Save</button>
-                        <button class="btn btn-outline btn-sm" (click)="editing.set(false)">Cancel</button>
-                      </div>
-                    </div>
-                  } @else {
-                    <button class="btn btn-outline btn-sm btn-block" (click)="startEdit()">Edit Profile</button>
-                  }
-                </div>
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm btn-block profile-edit-trigger"
+                  (click)="openEditModal()"
+                >
+                  Edit Profile
+                </button>
               }
 
               @if (!isOwnProfile() && authService.isUser() && !profile()?.archived) {
@@ -95,6 +89,58 @@ import type { UserProfile } from '../../core/models/user.model';
               </div>
             }
           </main>
+        </div>
+      }
+
+      @if (showEditModal()) {
+        <div
+          class="profile-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="profile-edit-title"
+          (click)="closeEditModal()"
+        >
+          <div class="profile-modal card" (click)="$event.stopPropagation()">
+            <div class="profile-modal-header">
+              <div class="profile-modal-avatar">
+                <img [src]="profile()?.avatarUrl" [alt]="profile()?.name" />
+              </div>
+              <h2 id="profile-edit-title" class="profile-modal-name">{{ profile()?.name }}</h2>
+              <p class="profile-modal-email">{{ profile()?.email }}</p>
+              <p class="profile-modal-joined">Joined {{ profile()?.createdAt | date:'mediumDate' }}</p>
+            </div>
+
+            <div class="profile-modal-stats">
+              <div class="stat">
+                <span class="stat-number">{{ profile()?.postCount }}</span>
+                <span class="stat-label">Posts</span>
+              </div>
+            </div>
+
+            <a
+              routerLink="/archives"
+              class="btn btn-outline btn-sm btn-block"
+              (click)="closeEditModal()"
+            >
+              View Archives
+            </a>
+
+            <div class="profile-modal-form">
+              <label class="sr-only" for="profile-edit-name">Display name</label>
+              <input
+                id="profile-edit-name"
+                type="text"
+                class="input-field"
+                [(ngModel)]="editName"
+                placeholder="Your name"
+                (keydown.enter)="saveProfile()"
+              />
+              <div class="profile-modal-actions">
+                <button type="button" class="btn btn-primary btn-sm" (click)="saveProfile()">Save</button>
+                <button type="button" class="btn btn-outline btn-sm" (click)="closeEditModal()">Cancel</button>
+              </div>
+            </div>
+          </div>
         </div>
       }
     </div>
@@ -199,19 +245,96 @@ import type { UserProfile } from '../../core/models/user.model';
       color: var(--text-muted);
     }
 
-    .profile-edit {
-      margin-top: 1rem;
+    .profile-edit-trigger {
+      margin-top: 0.75rem;
     }
 
-    .edit-form {
+    .profile-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 1rem;
+    }
+
+    .profile-modal {
+      width: 100%;
+      max-width: 320px;
+      padding: 1.5rem;
+      text-align: center;
+    }
+
+    .profile-modal-header {
+      margin-bottom: 0;
+    }
+
+    .profile-modal-avatar {
+      width: 88px;
+      height: 88px;
+      border-radius: var(--radius-full);
+      overflow: hidden;
+      margin: 0 auto 0.75rem;
+      border: 3px solid var(--primary-light);
+    }
+
+    .profile-modal-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .profile-modal-name {
+      font-size: 1.125rem;
+      font-weight: 800;
+    }
+
+    .profile-modal-email {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+    }
+
+    .profile-modal-joined {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+    }
+
+    .profile-modal-stats {
+      display: flex;
+      justify-content: center;
+      margin: 1rem 0;
+      padding: 1rem 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .profile-modal-form {
       display: flex;
       flex-direction: column;
+      gap: 0.75rem;
+      margin-top: 1rem;
+      text-align: left;
+    }
+
+    .profile-modal-actions {
+      display: flex;
       gap: 0.5rem;
     }
 
-    .edit-actions {
-      display: flex;
-      gap: 0.5rem;
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
 
     .profile-main h3 {
@@ -257,7 +380,7 @@ export class ProfileComponent implements OnInit {
   isOwnProfile = signal(false);
   profileUnavailable = signal(false);
   profileNotFound = signal(false);
-  editing = signal(false);
+  showEditModal = signal(false);
   editName = '';
 
   userPosts = computed(() => {
@@ -292,16 +415,20 @@ export class ProfileComponent implements OnInit {
     }
   }
 
-  startEdit(): void {
+  openEditModal(): void {
     this.editName = this.profile()?.name || '';
-    this.editing.set(true);
+    this.showEditModal.set(true);
+  }
+
+  closeEditModal(): void {
+    this.showEditModal.set(false);
   }
 
   saveProfile(): void {
     if (!this.editName.trim()) return;
     const result = this.authService.updateProfile({ name: this.editName });
     if (result.success) {
-      this.editing.set(false);
+      this.closeEditModal();
       const userId = this.authService.currentUser()?.id;
       if (userId) {
         this.profile.set(this.authService.getUserProfile(userId));

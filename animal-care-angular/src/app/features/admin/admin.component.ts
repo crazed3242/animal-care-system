@@ -815,7 +815,7 @@ import { RouterLink } from '@angular/router';
                     <span>{{ report.createdAt | date:'short' }}</span>
                   </div>
                   @if (report.details) {
-                    <p class="admin-report-details">Details: {{ report.details }}</p>
+                    <p class="admin-report-details">Reporter explanation: {{ report.details }}</p>
                   }
                   @if (report.reviewNote && report.status !== 'pending') {
                     <p class="admin-report-review">Review: {{ report.reviewNote }}</p>

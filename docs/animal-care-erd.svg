@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1640 940" font-family="Segoe UI, system-ui, sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 Z" fill="#4a5568"/>
+    </marker>
+    <marker id="arrow-opt" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 Z" fill="#a0aec0"/>
+    </marker>
+    <style>
+      .title { font-size: 22px; font-weight: 700; fill: #1a202c; }
+      .subtitle { font-size: 12px; fill: #4a5568; }
+      .zone { font-size: 10px; font-weight: 700; fill: #a0aec0; letter-spacing: 0.1em; }
+      .entity { fill: #f7fafc; stroke: #2d3748; stroke-width: 1.5; }
+      .bridge { fill: #fffaf0; stroke: #c05621; stroke-width: 1.8; }
+      .name { font-size: 13px; font-weight: 700; fill: #1a202c; }
+      .pk { font-size: 10px; fill: #2b6cb0; font-weight: 600; }
+      .fk { font-size: 9px; fill: #2f855a; }
+      .at { font-size: 9px; fill: #4a5568; }
+      .wire { stroke: #4a5568; stroke-width: 1.4; fill: none; marker-end: url(#arrow); }
+      .wire-opt { stroke: #a0aec0; stroke-width: 1.4; fill: none; stroke-dasharray: 5 4; marker-end: url(#arrow-opt); }
+      .c { font-size: 11px; font-weight: 700; fill: #c05621; }
+      .cbox { fill: #ffffff; stroke: #e2e8f0; stroke-width: 1; }
+      .lbl { font-size: 9px; font-weight: 600; fill: #2d3748; }
+      .fklbl { font-size: 8px; fill: #2f855a; font-family: Consolas, monospace; }
+      .lblbg { fill: #ffffff; stroke: #e2e8f0; stroke-width: 0.5; }
+      .legend { fill: #f7fafc; stroke: #cbd5e0; }
+      .lt { font-size: 10px; fill: #4a5568; }
+      .lh { font-size: 11px; font-weight: 700; fill: #2d3748; }
+    </style>
+  </defs>
+
+  <rect width="1640" height="940" fill="#ffffff"/>
+
+  <text x="50" y="38" class="title">Animal Care System - Entity Relationship Diagram (3NF)</text>
+  <text x="50" y="58" class="subtitle">Lines routed in dedicated lanes. Orange = M:N bridge table. Dashed = optional FK.</text>
+
+  <text x="60" y="92" class="zone">IDENTITY</text>
+  <text x="430" y="92" class="zone">CONTENT</text>
+  <text x="800" y="92" class="zone">DETAIL</text>
+  <text x="1110" y="92" class="zone">MESSAGING</text>
+  <text x="430" y="475" class="zone">M:N BRIDGES</text>
+  <text x="60" y="635" class="zone">AUDIT AND ALERTS</text>
+
+  <!-- ===== ENTITIES ===== -->
+  <rect x="60" y="110" width="220" height="110" rx="5" class="entity"/>
+  <text x="74" y="132" class="name">users</text>
+  <text x="74" y="150" class="pk">PK id</text>
+  <text x="74" y="166" class="at">email, name, role, archived</text>
+  <text x="74" y="182" class="at">created_at</text>
+  <text x="74" y="200" class="fk">FK archived_by -&gt; users</text>
+
+  <rect x="60" y="320" width="220" height="62" rx="5" class="entity"/>
+  <text x="74" y="342" class="name">user_emails</text>
+  <text x="74" y="360" class="pk">PK slug</text>
+  <text x="74" y="376" class="fk">FK user_id -&gt; users</text>
+
+  <rect x="430" y="110" width="260" height="120" rx="5" class="entity"/>
+  <text x="444" y="132" class="name">posts</text>
+  <text x="444" y="150" class="pk">PK id</text>
+  <text x="444" y="166" class="at">type, description, location</text>
+  <text x="444" y="180" class="at">resolved, pet / event fields</text>
+  <text x="444" y="196" class="fk">FK user_id -&gt; users</text>
+  <text x="444" y="212" class="fk">FK active_reservation_id (opt)</text>
+
+  <rect x="800" y="110" width="220" height="68" rx="5" class="entity"/>
+  <text x="814" y="132" class="name">post_images</text>
+  <text x="814" y="150" class="pk">PK id</text>
+  <text x="814" y="166" class="fk">FK post_id -&gt; posts</text>
+
+  <rect x="800" y="240" width="220" height="78" rx="5" class="entity"/>
+  <text x="814" y="262" class="name">comments</text>
+  <text x="814" y="280" class="pk">PK id</text>
+  <text x="814" y="296" class="fk">FK post_id -&gt; posts</text>
+  <text x="814" y="310" class="fk">FK user_id -&gt; users</text>
+
+  <rect x="1110" y="110" width="220" height="78" rx="5" class="entity"/>
+  <text x="1124" y="132" class="name">messages</text>
+  <text x="1124" y="150" class="pk">PK id</text>
+  <text x="1124" y="166" class="fk">FK sender_id, receiver_id</text>
+  <text x="1124" y="180" class="fk">FK post_id (optional)</text>
+
+  <rect x="1110" y="240" width="220" height="68" rx="5" class="entity"/>
+  <text x="1124" y="262" class="name">message_attachments</text>
+  <text x="1124" y="280" class="pk">PK id</text>
+  <text x="1124" y="296" class="fk">FK message_id -&gt; messages</text>
+
+  <rect x="430" y="500" width="270" height="100" rx="5" class="bridge"/>
+  <text x="444" y="522" class="name">reservations</text>
+  <text x="444" y="538" class="at">M:N users and posts</text>
+  <text x="444" y="554" class="pk">PK id</text>
+  <text x="444" y="570" class="fk">FK post_id, post_owner_id</text>
+  <text x="444" y="584" class="fk">FK requester_id, decided_by</text>
+
+  <rect x="740" y="500" width="270" height="100" rx="5" class="bridge"/>
+  <text x="754" y="522" class="name">post_reports</text>
+  <text x="754" y="538" class="at">M:N users and posts</text>
+  <text x="754" y="554" class="pk">PK id  |  UQ (post_id, reporter_id)</text>
+  <text x="754" y="570" class="fk">FK post_id, reporter_id</text>
+  <text x="754" y="584" class="fk">FK reviewed_by -&gt; users</text>
+
+  <rect x="60" y="660" width="240" height="100" rx="5" class="entity"/>
+  <text x="74" y="682" class="name">notifications</text>
+  <text x="74" y="700" class="pk">PK id</text>
+  <text x="74" y="716" class="fk">FK user_id, actor_id -&gt; users</text>
+  <text x="74" y="730" class="fk">FK post_id -&gt; posts</text>
+  <text x="74" y="744" class="fk">FK reservation_id -&gt; reservations</text>
+
+  <rect x="350" y="660" width="220" height="78" rx="5" class="entity"/>
+  <text x="364" y="682" class="name">transactions</text>
+  <text x="364" y="700" class="pk">PK id</text>
+  <text x="364" y="716" class="fk">FK actor_id -&gt; users</text>
+  <text x="364" y="732" class="at">type, outcome, created_at</text>
+
+  <rect x="620" y="660" width="280" height="78" rx="5" class="entity"/>
+  <text x="634" y="682" class="name">transaction_entities</text>
+  <text x="634" y="700" class="pk">PK (transaction_id, collection_name, doc_id)</text>
+  <text x="634" y="716" class="fk">FK transaction_id -&gt; transactions</text>
+
+  <!-- ============================================================
+       LANE PLAN
+       Vertical lanes (left of posts):
+         x=30   L14  users -> notifications (left wraparound)
+         x=310  L8   users -> reservations
+         x=340  L9   users -> post_reports
+         x=380  L15  users -> transactions
+       Vertical lanes (below posts):
+         x=470  L6   posts -> reservations
+         x=580  L7   posts -> post_reports
+       Vertical lanes (right of messages):
+         x=1220 L12  messages -> message_attachments
+       Horizontal lanes:
+         y=88   L10  top gutter (users -> messages)
+         y=200  L11  middle gutter (posts -> messages, optional)
+         y=460  L7,L8 horizontal turns
+         y=480  L9   horizontal turn
+         y=625  L13  reservations -> notifications
+         y=720  L14  notifications wraparound bottom
+       ============================================================ -->
+
+  <!-- L1 users 1:1 user_emails -->
+  <path d="M170 220 L170 320" class="wire"/>
+  <rect x="178" y="240" width="14" height="14" class="cbox"/><text x="181" y="251" class="c">1</text>
+  <rect x="178" y="288" width="14" height="14" class="cbox"/><text x="181" y="299" class="c">1</text>
+  <rect x="196" y="262" width="76" height="22" class="lblbg"/>
+  <text x="201" y="276" class="lbl">owns - user_id</text>
+
+  <!-- L2 users 1:M posts -->
+  <path d="M280 140 L430 140" class="wire"/>
+  <rect x="286" y="124" width="14" height="14" class="cbox"/><text x="289" y="135" class="c">1</text>
+  <rect x="412" y="124" width="14" height="14" class="cbox"/><text x="415" y="135" class="c">M</text>
+  <rect x="316" y="146" width="84" height="22" class="lblbg"/>
+  <text x="321" y="160" class="lbl">authors - user_id</text>
+
+  <!-- L3 posts 1:M post_images -->
+  <path d="M690 140 L800 140" class="wire"/>
+  <rect x="696" y="124" width="14" height="14" class="cbox"/><text x="699" y="135" class="c">1</text>
+  <rect x="782" y="124" width="14" height="14" class="cbox"/><text x="785" y="135" class="c">M</text>
+  <rect x="708" y="146" width="84" height="22" class="lblbg"/>
+  <text x="713" y="160" class="lbl">has images - post_id</text>
+
+  <!-- L4 posts 1:M comments -->
+  <path d="M690 220 L745 220 L745 260 L800 260" class="wire"/>
+  <rect x="696" y="204" width="14" height="14" class="cbox"/><text x="699" y="215" class="c">1</text>
+  <rect x="782" y="246" width="14" height="14" class="cbox"/><text x="785" y="257" class="c">M</text>
+  <rect x="708" y="228" width="96" height="22" class="lblbg"/>
+  <text x="713" y="242" class="lbl">has comments - post_id</text>
+
+  <!-- L6 posts 1:M reservations -->
+  <path d="M470 230 L470 500" class="wire"/>
+  <rect x="476" y="240" width="14" height="14" class="cbox"/><text x="479" y="251" class="c">1</text>
+  <rect x="476" y="484" width="14" height="14" class="cbox"/><text x="479" y="495" class="c">M</text>
+  <rect x="478" y="370" width="118" height="22" class="lblbg"/>
+  <text x="483" y="384" class="lbl">receives requests - post_id</text>
+
+  <!-- L7 posts 1:M post_reports -->
+  <path d="M580 230 L580 460 L820 460 L820 500" class="wire"/>
+  <rect x="586" y="240" width="14" height="14" class="cbox"/><text x="589" y="251" class="c">1</text>
+  <rect x="826" y="484" width="14" height="14" class="cbox"/><text x="829" y="495" class="c">M</text>
+  <rect x="600" y="440" width="92" height="22" class="lblbg"/>
+  <text x="605" y="454" class="lbl">is reported - post_id</text>
+
+  <!-- L8 users M:N reservations (gutter x=310) -->
+  <path d="M280 180 L310 180 L310 460 L510 460 L510 500" class="wire"/>
+  <rect x="288" y="164" width="14" height="14" class="cbox"/><text x="291" y="175" class="c">M</text>
+  <rect x="516" y="484" width="14" height="14" class="cbox"/><text x="519" y="495" class="c">N</text>
+  <rect x="316" y="420" width="118" height="32" class="lblbg"/>
+  <text x="321" y="434" class="lbl">requests / owns</text>
+  <text x="321" y="446" class="fklbl">requester_id, post_owner_id</text>
+
+  <!-- L9 users M:N post_reports (gutter x=340) -->
+  <path d="M280 200 L340 200 L340 480 L870 480 L870 500" class="wire"/>
+  <rect x="288" y="184" width="14" height="14" class="cbox"/><text x="291" y="195" class="c">M</text>
+  <rect x="876" y="484" width="14" height="14" class="cbox"/><text x="879" y="495" class="c">N</text>
+  <rect x="346" y="490" width="118" height="22" class="lblbg"/>
+  <text x="351" y="504" class="lbl">reports / reviews - reporter_id</text>
+
+  <!-- L10 users M:N messages (top gutter y=88) -->
+  <path d="M200 110 L200 88 L1200 88 L1200 110" class="wire"/>
+  <rect x="208" y="74" width="14" height="14" class="cbox"/><text x="211" y="85" class="c">M</text>
+  <rect x="1184" y="74" width="14" height="14" class="cbox"/><text x="1187" y="85" class="c">N</text>
+  <rect x="680" y="74" width="160" height="22" class="lblbg"/>
+  <text x="685" y="88" class="lbl">sends / receives - sender_id, receiver_id</text>
+
+  <!-- L11 posts 0..1:M messages (mid gutter y=200, opt) -->
+  <path d="M690 200 L1090 200 L1090 170 L1110 170" class="wire-opt"/>
+  <rect x="696" y="184" width="22" height="14" class="cbox"/><text x="700" y="195" class="c">0..1</text>
+  <rect x="1094" y="158" width="14" height="14" class="cbox"/><text x="1097" y="169" class="c">M</text>
+  <rect x="850" y="186" width="180" height="22" class="lblbg"/>
+  <text x="855" y="200" class="lbl">thread context - post_id (optional)</text>
+
+  <!-- L12 messages 1:M message_attachments -->
+  <path d="M1220 188 L1220 240" class="wire"/>
+  <rect x="1226" y="194" width="14" height="14" class="cbox"/><text x="1229" y="205" class="c">1</text>
+  <rect x="1226" y="222" width="14" height="14" class="cbox"/><text x="1229" y="233" class="c">M</text>
+  <rect x="1242" y="208" width="100" height="22" class="lblbg"/>
+  <text x="1247" y="222" class="lbl">has files - message_id</text>
+
+  <!-- L13 reservations 1:M notifications (route below bridges y=625) -->
+  <path d="M510 600 L510 625 L180 625 L180 660" class="wire"/>
+  <rect x="494" y="604" width="14" height="14" class="cbox"/><text x="497" y="615" class="c">1</text>
+  <rect x="164" y="638" width="14" height="14" class="cbox"/><text x="167" y="649" class="c">M</text>
+  <rect x="260" y="608" width="140" height="22" class="lblbg"/>
+  <text x="265" y="622" class="lbl">triggers alert - reservation_id</text>
+
+  <!-- L14 users 1:M notifications (left wraparound) -->
+  <path d="M60 165 L30 165 L30 720 L60 720" class="wire"/>
+  <rect x="34" y="148" width="14" height="14" class="cbox"/><text x="37" y="159" class="c">1</text>
+  <rect x="42" y="710" width="14" height="14" class="cbox"/><text x="45" y="721" class="c">M</text>
+  <rect x="6" y="428" width="22" height="100" class="lblbg"/>
+  <text x="22" y="500" class="lbl" transform="rotate(-90 22 500)">receives - user_id, actor_id</text>
+
+  <!-- L15 users 1:M transactions -->
+  <path d="M280 210 L380 210 L380 645 L460 645 L460 660" class="wire"/>
+  <rect x="288" y="194" width="14" height="14" class="cbox"/><text x="291" y="205" class="c">1</text>
+  <rect x="466" y="650" width="14" height="14" class="cbox"/><text x="469" y="661" class="c">M</text>
+  <rect x="386" y="540" width="98" height="22" class="lblbg"/>
+  <text x="391" y="554" class="lbl">performs - actor_id</text>
+
+  <!-- L16 transactions 1:M transaction_entities -->
+  <path d="M570 700 L620 700" class="wire"/>
+  <rect x="576" y="684" width="14" height="14" class="cbox"/><text x="579" y="695" class="c">1</text>
+  <rect x="602" y="684" width="14" height="14" class="cbox"/><text x="605" y="695" class="c">M</text>
+  <rect x="572" y="706" width="56" height="22" class="lblbg"/>
+  <text x="577" y="720" class="lbl">touches</text>
+
+  <!-- ===== LEGEND ===== -->
+  <rect x="1370" y="380" width="260" height="220" rx="5" class="legend"/>
+  <text x="1390" y="404" class="lh">How to read a connector</text>
+  <text x="1390" y="426" class="lt">Orange digit at each end = cardinality</text>
+  <text x="1390" y="442" class="lt">Black text = relationship verb</text>
+  <text x="1390" y="458" class="lt">Green text = FK column on child</text>
+  <text x="1390" y="476" class="lt">Arrow points to parent (PK side)</text>
+
+  <text x="1390" y="500" class="lh">Line styles</text>
+  <text x="1390" y="520" class="lt">Solid = required FK</text>
+  <text x="1390" y="536" class="lt">Dashed = optional FK</text>
+
+  <text x="1390" y="558" class="lh">Boxes</text>
+  <text x="1390" y="578" class="lt">Grey = standard entity</text>
+  <text x="1390" y="594" class="lt">Orange = M:N bridge (junction)</text>
+
+  <text x="50" y="918" class="subtitle">Firestore mapping: users, user_emails, posts, comments, messages, reservations, notifications, post_reports, transactions</text>
+</svg>

@@ -185,13 +185,17 @@ export class NotificationService {
   notifyAdminsPostReport(post: Post, report: PostReport): void {
     const adminIds = this.authService.getAdminUserIds();
     const reasonLabel = POST_REPORT_REASON_LABELS[report.reason];
+    const explanation = report.details?.trim();
+    const body = explanation
+      ? `${report.reporterName} reported a ${post.type} post (${reasonLabel}): "${explanation.length > 120 ? `${explanation.slice(0, 120)}…` : explanation}"`
+      : `${report.reporterName} reported a ${post.type} post: ${reasonLabel}`;
 
     for (const adminId of adminIds) {
       this.create({
         userId: adminId,
         type: 'post_report',
         title: 'Post reported',
-        body: `${report.reporterName} reported a ${post.type} post: ${reasonLabel}`,
+        body,
         actorId: report.reporterId,
         actorName: report.reporterName,
         postId: post.id,

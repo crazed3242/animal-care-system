@@ -112,34 +112,15 @@ interface PendingAttachment {
                 </div>
               </div>
               <div class="chat-header-actions">
-                @if (showDeleteConfirm()) {
-                  <span class="delete-prompt">Delete all messages?</span>
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-danger"
-                    (click)="confirmDeleteConversation()"
-                    [disabled]="isDeleting()"
-                  >
-                    {{ isDeleting() ? 'Deleting…' : 'Delete' }}
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-ghost"
-                    (click)="cancelDeleteConfirm()"
-                    [disabled]="isDeleting()"
-                  >
-                    Cancel
-                  </button>
-                } @else {
-                  <button
-                    type="button"
-                    class="btn btn-ghost btn-sm chat-delete"
-                    (click)="requestDeleteConversation()"
-                    [disabled]="isDeleting()"
-                  >
-                    Delete
-                  </button>
-                }
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm chat-delete"
+                  (click)="requestDeleteConversation()"
+                  [disabled]="isDeleting()"
+                  aria-haspopup="dialog"
+                >
+                  Delete
+                </button>
               </div>
             </div>
 
@@ -206,7 +187,7 @@ interface PendingAttachment {
               }
             </div>
 
-            @if (sendError()) {
+            @if (sendError() && !showDeleteConfirm()) {
               <p class="chat-error" role="alert">{{ sendError() }}</p>
             }
 
@@ -277,6 +258,46 @@ interface PendingAttachment {
           }
         </main>
       </div>
+
+      @if (showDeleteConfirm() && activeConversation()) {
+        <div
+          class="delete-conversation-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-conversation-title"
+          (click)="cancelDeleteConfirm()"
+        >
+          <div class="delete-conversation-dialog card" (click)="$event.stopPropagation()">
+            <h3 id="delete-conversation-title" class="delete-conversation-title">Delete conversation?</h3>
+            <p class="delete-conversation-hint">
+              Are you sure you want to delete your conversation with
+              <strong>{{ activeConversation()!.otherUserName }}</strong>?
+              All messages in this thread will be permanently removed. This cannot be undone.
+            </p>
+            @if (sendError() && showDeleteConfirm()) {
+              <p class="delete-conversation-error" role="alert">{{ sendError() }}</p>
+            }
+            <div class="delete-conversation-actions">
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                (click)="cancelDeleteConfirm()"
+                [disabled]="isDeleting()"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                class="btn btn-danger btn-sm"
+                (click)="confirmDeleteConversation()"
+                [disabled]="isDeleting()"
+              >
+                {{ isDeleting() ? 'Deleting…' : 'Yes, delete' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      }
     </div>
   `,
   styles: [`
@@ -443,10 +464,47 @@ interface PendingAttachment {
       flex-shrink: 0;
     }
 
-    .delete-prompt {
-      font-size: 0.75rem;
+    .delete-conversation-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 1rem;
+    }
+
+    .delete-conversation-dialog {
+      width: 100%;
+      max-width: 420px;
+      padding: 1.25rem;
+    }
+
+    .delete-conversation-title {
+      font-size: 1.125rem;
+      font-weight: 800;
+      margin-bottom: 0.5rem;
+    }
+
+    .delete-conversation-hint {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin: 0;
+    }
+
+    .delete-conversation-error {
+      font-size: 0.8125rem;
       color: var(--danger);
-      white-space: nowrap;
+      margin: 0.75rem 0 0;
+    }
+
+    .delete-conversation-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+      margin-top: 1.25rem;
     }
 
     .chat-delete {
@@ -847,7 +905,9 @@ export class MessagesComponent implements OnInit, OnDestroy {
   }
 
   cancelDeleteConfirm(): void {
+    if (this.isDeleting()) return;
     this.showDeleteConfirm.set(false);
+    this.sendError.set('');
   }
 
   requestDeleteMessage(messageId: string): void {
@@ -890,10 +950,12 @@ export class MessagesComponent implements OnInit, OnDestroy {
 
     if (result.success) {
       this.showDeleteConfirm.set(false);
+      this.sendError.set('');
       this.closeChat();
       return;
     }
 
+    this.showDeleteConfirm.set(true);
     this.sendError.set(result.error ?? 'Failed to delete conversation');
   }
 

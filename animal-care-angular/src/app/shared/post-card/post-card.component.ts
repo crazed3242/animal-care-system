@@ -363,17 +363,18 @@ import { postDomId } from '../../core/utils/post-scroll';
                 </label>
               }
             </fieldset>
-            @if (reportReason() === 'other') {
-              <label class="report-details-label" for="report-details">Details</label>
-              <textarea
-                id="report-details"
-                class="input-field"
-                rows="3"
-                maxlength="500"
-                placeholder="Describe the issue…"
-                [(ngModel)]="reportDetails"
-              ></textarea>
-            }
+            <label class="report-details-label" for="report-details">Why are you reporting this post?</label>
+            <textarea
+              id="report-details"
+              class="input-field"
+              rows="4"
+              maxlength="500"
+              required
+              aria-required="true"
+              placeholder="Describe what is wrong or why this post should be reviewed…"
+              [(ngModel)]="reportDetails"
+            ></textarea>
+            <p class="report-details-hint">Required. Up to 500 characters.</p>
             @if (reportFeedback()) {
               <p class="report-feedback" [class.report-error]="reportIsError()">{{ reportFeedback() }}</p>
             }
@@ -964,7 +965,13 @@ import { postDomId } from '../../core/utils/post-scroll';
       display: block;
       font-size: 0.8125rem;
       font-weight: 600;
-      margin-bottom: 0.375rem;
+      margin: 1rem 0 0.375rem;
+    }
+
+    .report-details-hint {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin: 0.25rem 0 0;
     }
 
     .report-feedback {
@@ -1229,7 +1236,7 @@ export class PostCardComponent {
     const result = this.reportService.reportPost(
       this.post,
       this.reportReason(),
-      this.reportReason() === 'other' ? this.reportDetails : undefined
+      this.reportDetails
     );
 
     this.reportBusy.set(false);

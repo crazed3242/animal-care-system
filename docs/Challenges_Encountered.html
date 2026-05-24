@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>AnimalCare — Challenges Encountered</title>
+  <style>
+    @page { size: A4; margin: 18mm 16mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 11pt;
+      line-height: 1.45;
+      color: #1a1a1a;
+      max-width: 100%;
+      margin: 0;
+      padding: 0;
+    }
+    h1 {
+      font-size: 18pt;
+      border-bottom: 2px solid #333;
+      padding-bottom: 0.35em;
+      margin-top: 0;
+    }
+    h2 {
+      font-size: 13pt;
+      margin-top: 1.25em;
+      margin-bottom: 0.4em;
+      color: #222;
+    }
+    h3 {
+      font-size: 11.5pt;
+      margin-top: 0.9em;
+      margin-bottom: 0.3em;
+      color: #333;
+    }
+    p, li { margin: 0.4em 0; }
+    ul { margin: 0.35em 0; padding-left: 1.35em; }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 0.75em 0;
+      font-size: 10.5pt;
+    }
+    th, td {
+      border: 1px solid #999;
+      padding: 0.4em 0.55em;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #f0f0f0; }
+    .meta { color: #444; font-size: 10pt; margin-bottom: 1.5em; }
+    .challenge { margin-bottom: 1em; }
+    .label { font-weight: 600; }
+    code {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 10pt;
+      background: #f4f4f4;
+      padding: 0.1em 0.25em;
+      border-radius: 2px;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #ccc;
+      margin: 1.25em 0;
+    }
+    .summary { page-break-before: always; }
+  </style>
+</head>
+<body>
+
+<h1>AnimalCare — Challenges Encountered</h1>
+<p class="meta"><strong>Project:</strong> AnimalCare — Community Lost, Found, Rescue, and Adoption Web Application<br />
+<strong>Course context:</strong> IT22 Information Management — PIT<br />
+<strong>Stack:</strong> Angular, TypeScript, Firebase (Firestore)</p>
+
+<p>This document summarizes the main technical and teamwork challenges faced during development of AnimalCare, and how each was addressed. It complements the system presentation manuscript and <code>ACID.md</code> in the project repository.</p>
+
+<hr />
+
+<div class="challenge">
+<h2>1. Concurrent adoption requests</h2>
+<p><span class="label">Problem:</span> Two users could attempt to reserve the same adoption post at the same time. A naive read-then-write pattern would allow duplicate reservations and inconsistent post state.</p>
+<p><span class="label">Solution:</span> Firestore <code>runTransaction</code> with <strong>optimistic concurrency control</strong> using a monotonic <code>version</code> field on posts. Only one transaction commits; the other retries and fails with a clear error. Outcomes are recorded in the admin <strong>Transactions</strong> tab as <code>COMMITTED</code> or <code>ROLLED_BACK</code>.</p>
+</div>
+
+<div class="challenge">
+<h2>2. Email uniqueness on a document database</h2>
+<p><span class="label">Problem:</span> Firestore does not provide a built-in <code>UNIQUE</code> constraint on <code>users.email</code> like a relational database.</p>
+<p><span class="label">Solution:</span> A <strong>sentinel collection</strong> (<code>user_emails</code>) where the document ID is a slug of the email. Registration uses <code>runTransaction</code> to claim that document and create the user profile in one atomic step. A second registration with the same email fails inside the transaction.</p>
+</div>
+
+<div class="challenge">
+<h2>3. Cascading consistency on deletes</h2>
+<p><span class="label">Problem:</span> Deleting a post must also remove related comments, reservations, and audit metadata. Partial deletes would leave orphaned or inconsistent data.</p>
+<p><span class="label">Solution:</span> <code>writeBatch</code> in <code>PostService.deletePost</code> so the post, related comments, reservations, and an audit row are removed in one atomic operation.</p>
+</div>
+
+<div class="challenge">
+<h2>4. Firestore security rules</h2>
+<p><span class="label">Problem:</span> Client-side validation alone is insufficient. Rules had to enforce enums, required fields, immutability of identity columns (e.g. <code>id</code>, <code>role</code>, <code>email</code>), and an append-only audit log.</p>
+<p><span class="label">Solution:</span> Iterative development of <code>firestore.rules</code> — <code>unchanged()</code> helpers, enum validators, and <code>allow update, delete: if false</code> on <code>/transactions/*</code> so audit rows cannot be tampered with after commit.</p>
+</div>
+
+<div class="challenge">
+<h2>5. Modeling relational integrity in Firestore</h2>
+<p><span class="label">Problem:</span> The course rubric expects primary keys, foreign keys, constraints, and ACID behavior, while Firestore is a document store without native relational features.</p>
+<p><span class="label">Solution:</span> Treat collections relationally with explicit IDs and foreign keys, <code>user_emails</code> for uniqueness, and <code>version</code> for OCC. Document the design in <code>ACID.md</code> and the ERD. Centralize multi-document writes in <code>TransactionService</code>, <code>AuthService.register</code>, and batch flows in <code>PostService</code> and <code>MessageService</code>.</p>
+</div>
+
+<div class="challenge">
+<h2>6. Transaction audit trail and debugging</h2>
+<p><span class="label">Problem:</span> Administrators and graders need visibility into whether operations succeeded, failed, or retried under concurrency.</p>
+<p><span class="label">Solution:</span> Every transactional flow writes to the <code>transactions</code> collection with type, outcome, actor, entities touched, and <strong>retry count</strong>. The admin UI surfaces this trail; transaction log behavior was refined during development.</p>
+</div>
+
+<div class="challenge">
+<h2>7. Authentication vs. security rules (MVP trade-off)</h2>
+<p><span class="label">Problem:</span> The MVP does not use Firebase Auth for every path; identity is carried in document fields, which complicates strict server-side authentication.</p>
+<p><span class="label">Solution:</span> Rules still enforce field-level invariants. This was a conscious compromise for the course timeline; migrating to full Firebase Auth is a recommended future improvement.</p>
+</div>
+
+<div class="challenge">
+<h2>8. Team workflow and integration</h2>
+<p><span class="label">Problem:</span> Coordinating schema, services, Angular features, and Firebase configuration across multiple contributors led to merge conflicts and overlapping changes.</p>
+<p><span class="label">Solution:</span> Shared documentation (<code>ACID.md</code>, ERD, presentation manuscript), git workflow, and alignment commits (e.g. ACID layer integration and conflict resolution with <code>origin/main</code>).</p>
+</div>
+
+<div class="challenge">
+<h2>9. Notifications</h2>
+<p><span class="label">Problem:</span> Users need timely feedback when reservation status changes (approve, reject, or cancel).</p>
+<p><span class="label">Solution:</span> Notification modeling was added in the application layer. Full email or push delivery remains a recommended enhancement rather than a completed feature.</p>
+</div>
+
+<div class="challenge">
+<h2>10. Firebase and Angular integration</h2>
+<p><span class="label">Problem:</span> Wiring Angular, <code>@angular/fire</code>, Firestore, composite indexes, and feature modules without breaking existing behavior.</p>
+<p><span class="label">Solution:</span> Incremental Firebase integration, feature updates, and composite indexes in <code>firestore.indexes.json</code> for reservation and messaging queries.</p>
+</div>
+
+<hr />
+
+<div class="summary">
+<h2>Summary — challenges and approaches</h2>
+<table>
+  <thead>
+    <tr><th>Challenge</th><th>Approach</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Race on adoption reserve</td><td>Firestore transactions + post <code>version</code> (OCC)</td></tr>
+    <tr><td>Unique email</td><td><code>user_emails</code> sentinel + transactional register</td></tr>
+    <tr><td>Orphan data on delete</td><td>Atomic <code>writeBatch</code> cascading delete</td></tr>
+    <tr><td>Server-side validation</td><td>Iterative <code>firestore.rules</code> + immutable audit log</td></tr>
+    <tr><td>Document DB vs. RDBMS rubric</td><td>Relational-style schema + <code>ACID.md</code> documentation</td></tr>
+    <tr><td>Visibility of failures and retries</td><td><code>transactions</code> audit collection + admin UI</td></tr>
+    <tr><td>Team coordination</td><td>Git, shared docs, merge conflict resolution</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p class="meta"><em>Generated for the AnimalCare project repository. See also <code>docs/System_Presentation_Manuscript.md</code> and <code>ACID.md</code>.</em></p>
+
+</body>
+</html>

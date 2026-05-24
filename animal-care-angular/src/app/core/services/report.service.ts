@@ -88,8 +88,8 @@ export class ReportService {
     if (!user) return { success: false, error: 'Not logged in' };
     if (post.userId === user.id) return { success: false, error: 'You cannot report your own post' };
 
-    if (reason === 'other' && !details?.trim()) {
-      return { success: false, error: 'Please describe the issue' };
+    if (!details?.trim()) {
+      return { success: false, error: 'Please explain why you are reporting this post' };
     }
 
     const reportId = postReportDocId(post.id, user.id);

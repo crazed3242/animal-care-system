@@ -1,0 +1,154 @@
+%% Animal Care System — ERD (3NF, RDBMS target)
+%% Render: GitHub, VS Code Mermaid preview, or https://mermaid.live
+%% Note: Mermaid erDiagram uses generic types (string, int, bool, timestamp).
+%% SQL types (varchar, text, enum, timestamptz, etc.): see animal-care-data-types.pdf
+%% Diagram aliases: post_type (type), attach_type, notif_type, txn_type, is_read (read)
+
+erDiagram
+  users {
+    string id PK
+    string email UK
+    string password_hash
+    string name
+    string avatar_url
+    string role
+    bool archived
+    timestamp archived_at
+    string archived_by FK
+    string archive_reason
+    timestamp created_at
+  }
+
+  user_emails {
+    string slug PK
+    string email UK
+    string user_id FK, UK
+    timestamp created_at
+  }
+
+  posts {
+    string id PK
+    string post_type
+    string user_id FK
+    string description
+    string location
+    string date
+    string contact_info
+    bool resolved
+    string active_reservation_id FK
+    string archived_by FK
+    string event_decided_by FK
+    timestamp created_at
+    timestamp updated_at
+    int version
+  }
+
+  post_images {
+    string id PK
+    string post_id FK
+    string url
+    int sort_order
+  }
+
+  comments {
+    string id PK
+    string post_id FK
+    string user_id FK
+    string content
+    timestamp created_at
+  }
+
+  messages {
+    string id PK
+    string sender_id FK
+    string receiver_id FK
+    string post_id FK
+    string content
+    bool is_read
+    timestamp created_at
+  }
+
+  message_attachments {
+    string id PK
+    string message_id FK
+    string url
+    string attach_type
+    int sort_order
+  }
+
+  reservations {
+    string id PK
+    string post_id FK
+    string post_owner_id FK
+    string requester_id FK
+    string decided_by FK
+    string message
+    string status
+    timestamp created_at
+  }
+
+  post_reports {
+    string id PK
+    string post_id FK
+    string reporter_id FK
+    string reviewed_by FK
+    string reason
+    string status
+    timestamp created_at
+  }
+
+  notifications {
+    string id PK
+    string user_id FK
+    string actor_id FK
+    string post_id FK
+    string reservation_id FK
+    string notif_type
+    string title
+    string body
+    bool is_read
+    string link_route
+    timestamp created_at
+  }
+
+  transactions {
+    string id PK
+    string actor_id FK
+    string txn_type
+    string outcome
+    string message
+    timestamp created_at
+  }
+
+  transaction_entities {
+    string transaction_id PK, FK
+    string collection_name PK
+    string doc_id PK
+  }
+
+  users ||--o| user_emails : "has unique email 1-1"
+  users ||--o{ posts : "authors"
+  users ||--o{ comments : "writes"
+  users ||--o{ messages : "sends"
+  users ||--o{ messages : "receives"
+  users ||--o{ reservations : "owner_or_requester"
+  users ||--o{ post_reports : "reports_or_reviews"
+  users ||--o{ notifications : "receives_or_acts"
+  users ||--o{ transactions : "performs"
+  users ||--o{ users : "archived_by"
+
+  posts ||--o{ post_images : "contains"
+  posts ||--o{ comments : "has"
+  posts ||--o{ reservations : "has requests"
+  posts ||--o{ post_reports : "reported"
+  posts ||--o{ messages : "optional context"
+  posts ||--o| reservations : "active hold 0-1"
+  posts ||--o{ notifications : "triggers alert"
+
+  messages ||--o{ message_attachments : "has"
+  reservations ||--o{ notifications : "triggers"
+  transactions ||--|{ transaction_entities : "touches"
+
+  users }o--o{ posts : "M-N via reservations"
+  users }o--o{ posts : "M-N via post_reports"
+  users }o--o{ users : "M-N via messages"

@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>AnimalCare — Database Data Types</title>
+  <style>
+    @page { size: A4; margin: 18mm 16mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 11pt;
+      line-height: 1.45;
+      color: #1a1a1a;
+      max-width: 100%;
+      margin: 0;
+      padding: 0;
+    }
+    h1 {
+      font-size: 18pt;
+      border-bottom: 2px solid #333;
+      padding-bottom: 0.35em;
+      margin-top: 0;
+    }
+    h2 {
+      font-size: 13pt;
+      margin-top: 1.25em;
+      margin-bottom: 0.4em;
+      color: #222;
+      page-break-after: avoid;
+    }
+    h3 {
+      font-size: 11.5pt;
+      margin-top: 0.9em;
+      margin-bottom: 0.3em;
+      color: #333;
+      page-break-after: avoid;
+    }
+    p, li { margin: 0.4em 0; }
+    ul { margin: 0.35em 0; padding-left: 1.35em; }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 0.75em 0;
+      font-size: 9.5pt;
+      page-break-inside: avoid;
+    }
+    th, td {
+      border: 1px solid #999;
+      padding: 0.35em 0.5em;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #f0f0f0; }
+    .meta { color: #444; font-size: 10pt; margin-bottom: 1.5em; }
+    code {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 9.5pt;
+      background: #f4f4f4;
+      padding: 0.1em 0.25em;
+      border-radius: 2px;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #ccc;
+      margin: 1.25em 0;
+    }
+    .note {
+      font-size: 10pt;
+      color: #444;
+      font-style: italic;
+    }
+    .entity { page-break-inside: avoid; }
+  </style>
+</head>
+<body>
+
+<h1>AnimalCare — Database Data Types</h1>
+<p class="meta">
+  <strong>Project:</strong> AnimalCare — Community Lost, Found, Rescue, and Adoption Web Application<br />
+  <strong>Source ERD:</strong> <code>docs/animal-care-erd.mmd</code> (3NF relational model)<br />
+  <strong>Runtime:</strong> Firebase Firestore collections with TypeScript models in <code>animal-care-angular/src/app/core/models/</code>
+</p>
+
+<p>This document lists column data types for every entity in the AnimalCare ERD, enum allowed values, and how SQL types map to Firestore / TypeScript.</p>
+
+<hr />
+
+<h2>Type legend</h2>
+<table>
+  <thead>
+    <tr><th>ERD (3NF / SQL)</th><th>Firestore / TypeScript</th><th>Notes</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>varchar</code></td><td><code>string</code></td><td>IDs, names, URLs, short text</td></tr>
+    <tr><td><code>text</code></td><td><code>string</code></td><td>Long content</td></tr>
+    <tr><td><code>boolean</code></td><td><code>boolean</code></td><td></td></tr>
+    <tr><td><code>smallint</code> / <code>int</code></td><td><code>number</code></td><td>Sort order, version</td></tr>
+    <tr><td><code>timestamptz</code></td><td><code>string</code> (ISO 8601)</td><td>Or Firestore <code>Timestamp</code></td></tr>
+    <tr><td><code>enum</code></td><td>string union</td><td>Restricted string values</td></tr>
+    <tr><td>FK <code>varchar</code></td><td><code>string</code></td><td>Document ID reference</td></tr>
+  </tbody>
+</table>
+
+<hr />
+
+<h2>1. users</h2>
+<table>
+  <thead>
+    <tr><th>Column</th><th>Type</th><th>Null</th><th>Notes</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>id</code></td><td><code>varchar</code> PK</td><td>NO</td><td>Firebase Auth UID</td></tr>
+    <tr><td><code>email</code></td><td><code>varchar</code> UK</td><td>NO</td><td></td></tr>
+    <tr><td><code>password_hash</code></td><td><code>varchar</code></td><td>NO</td><td>Auth layer (Firebase Auth in app)</td></tr>
+    <tr><td><code>name</code></td><td><code>varchar</code></td><td>NO</td><td></td></tr>
+    <tr><td><code>avatar_url</code></td><td><code>varchar</code></td><td>YES</td><td></td></tr>
+    <tr><td><code>role</code></td><td><code>enum</code></td><td>NO</td><td><code>admin</code> | <code>user</code></td></tr>
+    <tr><td><code>archived</code></td><td><code>boolean</code></td><td>NO</td><td>Default <code>false</code></td></tr>
+    <tr><td><code>archived_at</code></td><td><code>timestamptz</code></td><td>YES</td><td></td></tr>
+    <tr><td><code>archived_by</code></td><td><code>varchar</code> FK → users</td><td>YES</td><td></td></tr>
+    <tr><td><code>archive_reason</code></td><td><code>text</code></td><td>YES</td><td></td></tr>
+    <tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td>NO</td><td></td></tr>
+  </tbody>
+</table>
+
+<h2>2. user_emails</h2>
+<p class="note">Sentinel collection for unique email enforcement (see <code>ACID.md</code>).</p>
+<table>
+  <thead>
+    <tr><th>Column</th><th>Type</th><th>Null</th><th>Notes</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>slug</code></td><td><code>varchar</code> PK</td><td>NO</td><td>Normalized email key</td></tr>
+    <tr><td><code>email</code></td><td><code>varchar</code> UK</td><td>NO</td><td></td></tr>
+    <tr><td><code>user_id</code></td><td><code>varchar</code> FK → users</td><td>NO</td><td>1:1 with user</td></tr>
+    <tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td>NO</td><td></td></tr>
+  </tbody>
+</table>
+
+<h2>3. posts</h2>
+<table>
+  <thead>
+    <tr><th>Column</th><th>Type</th><th>Null</th><th>Notes</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>id</code></td><td><code>varchar</code> PK</td><td>NO</td><td></td></tr>
+    <tr><td><code>type</code></td><td><code>enum</code></td><td>NO</td><td>See PostType below</td></tr>
+    <tr><td><code>user_id</code></td><td><code>varchar</code> FK</td><td>NO</td><td>Author</td></tr>
+    <tr><td><code>description</code></td><td><code>text</code></td><td>NO</td><td></td></tr>
+    <tr><td><code>location</code></td><td><code>varchar</code></td><td>NO</td><td></td></tr>
+    <tr><td><code>date</code></td><td><code>varchar</code></td><td>NO</td><td>Display date</td></tr>
+    <tr><td><code>contact_info</code></td><td><code>varchar</code></td><td>NO</td><td></td></tr>
+    <tr><td><code>resolved</code></td><td><code>boolean</code></td><td>NO</td><td>Default <code>false</code></td></tr>
+    <tr><td><code>active_reservation_id</code></td><td><code>varchar</code> FK</td><td>YES</td><td>0..1 active hold</td></tr>
+    <tr><td><code>archived_by</code></td><td><code>varchar</code> FK</td><td>YES</td><td></td></tr>
+    <tr><td><code>event_decided_by</code></td><td><code>varchar</code> FK</td><td>YES</td><td>Admin reviewer for events</td></tr>
+    <tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td>NO</td><td></td></tr>
+    <tr><td><code>updated_at</code></td><td><code>timestamptz</code></td><td>NO</td><td></td></tr>
+    <tr><td><code>version</code></td><td><code>int</code></td><td>YES</td><td>Optimistic concurrency</td></tr>
+  </tbody>
+</table>
+
+<h3>PostType enum</h3>
+<p><code>lost</code> | <code>found</code> | <code>rescue</code> | <code>adoption</code> | <code>adoption-seeking</code> | <code>event</code></p>
+
+<h3>Pet / event fields (Firestore denormalized on posts)</h3>
+<table>
+  <thead>
+    <tr><th>Field</th><th>Type</th><th>When used</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>urgency_level</code></td><td>enum</td><td><code>low</code> | <code>medium</code> | <code>high</code> — lost/found/rescue</td></tr>
+    <tr><td><code>pet_type</code></td><td>enum</td><td><code>dog</code> | <code>cat</code> | <code>bird</code> | <code>other</code></td></tr>
+    <tr><td><code>breed</code>, <code>age</code></td><td><code>varchar</code></td><td>Optional pet metadata</td></tr>
+    <tr><td><code>size</code></td><td>enum</td><td><code>small</code> | <code>medium</code> | <code>large</code> | <code>any</code></td></tr>
+    <tr><td><code>sex</code></td><td>enum</td><td><code>male</code> | <code>female</code> | <code>any</code></td></tr>
+    <tr><td><code>health_condition</code>, <code>adoption_requirements</code></td><td><code>text</code> / <code>varchar</code></td><td>Adoption posts</td></tr>
+    <tr><td><code>reservation_status</code></td><td>enum</td><td><code>available</code> | <code>reserved</code> | <code>adopted</code></td></tr>
+    <tr><td><code>event_name</code>, <code>organizer_name</code>, <code>expected_attendees</code></td><td><code>varchar</code></td><td>Event posts</td></tr>
+    <tr><td><code>event_category</code></td><td>enum</td><td>dog-show, pet-show, fundraiser, workshop, adoption-drive, vaccination-drive, other</td></tr>
+    <tr><td><code>event_end_date</code></td><td><code>varchar</code></td><td>Events</td></tr>
+    <tr><td><code>event_status</code></td><td>enum</td><td><code>proposed</code> | <code>approved</code> | <code>rejected</code></td></tr>
+  </tbody>
+</table>
+
+<h2>4. post_images</h2>
+<table>
+  <thead>
+    <tr><th>Column</th><th>Type</th><th>Null</th><th>Notes</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>id</code></td><td><code>varchar</code> PK</td><td>NO</td><td></td></tr>
+    <tr><td><code>post_id</code></td><td><code>varchar</code> FK</td><td>NO</td><td></td></tr>
+    <tr><td><code>url</code></td><td><code>text</code></td><td>NO</td><td></td></tr>
+    <tr><td><code>sort_order</code></td><td><code>smallint</code></td><td>NO</td><td></td></tr>
+  </tbody>
+</table>
+<p class="note">In Firestore: often embedded as <code>imageUrls: string[]</code> on the post document (max 10 images).</p>
+
+<h2>5. comments</h2>
+<table>
+  <thead>
+    <tr><th>Column</th><th>Type</th><th>Null</th><th>Notes</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>id</code></td><td><code>varchar</code> PK</td><td>NO</td><td></td></tr>
+    <tr><td><code>post_id</code></td><td><code>varchar</code> FK</td><td>NO</td><td></td></tr>
+    <tr><td><code>user_id</code></td><td><code>varchar</code> FK</td><td>NO</td><td></td></tr>
+    <tr><td><code>content</code></td><td><code>text</code></td><td>NO</td><td></td></tr>
+    <tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td>NO</td><td></td></tr>
+  </tbody>
+</table>
+<p class="note">App denormalizes <code>userName</code>, <code>userAvatarUrl</code> (<code>varchar</code>) for display.</p>
+
+<h2>6. messages</h2>
+<table>
+  <thead>
+    <tr><th>Column</th><th>Type</th><th>Null</th><th>Notes</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>id</code></td><td><code>varchar</code> PK</td><td>NO</td><td></td></tr>
+    <tr><td><code>sender_id</code></td><td><code>varchar</code> FK</td><td>NO</td><td></td></tr>
+    <tr><td><code>receiver_id</code></td><td><code>varchar</code> FK</td><td>NO</td><td></td></tr>
+    <tr><td><code>post_id</code></td><td><code>varchar</code> FK</td><td>YES</td><td>Optional thread context</td></tr>
+    <tr><td><code>content</code></td><td><code>text</code></td><td>NO</td><td></td></tr>
+    <tr><td><code>read</code></td><td><code>boolean</code></td><td>NO</td><td></td></tr>
+    <tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td>NO</td><td></td></tr>
+  </tbody>
+</table>
+
+<h2>7. message_attachments</h2>
+<table>
+  <thead>
+    <tr><th>Column</th><th>Type</th><th>Null</th><th>Notes</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>id</code></td><td><code>varchar</code> PK</td><td>NO</td><td></td></tr>
+    <tr><td><code>message_id</code></td><td><code>varchar</code> FK</td><td>NO</td><td></td></tr>
+    <tr><td><code>url</code></td><td><code>text</code></td><td>NO</td><td></td></tr>
+    <tr><td><code>type</code></td><td><code>enum</code></td><td>NO</td><td><code>image</code> | <code>video</code></td></tr>
+    <tr><td><code>sort_order</code></td><td><code>smallint</code></td><td>NO</td><td></td></tr>
+  </tbody>
+</table>
+<p class="note">In Firestore: embedded <code>attachments[]</code> on message (max 5).</p>
+
+<h2>8. reservations</h2>
+<p class="note">M:N bridge between users and posts (adoption requests).</p>
+<table>
+  <thead>
+    <tr><th>Column</th><th>Type</th><th>Null</th><th>Notes</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>id</code></td><td><code>varchar</code> PK</td><td>NO</td><td></td></tr>
+    <tr><td><code>post_id</code></td><td><code>varchar</code> FK</td><td>NO</td><td></td></tr>
+    <tr><td><code>post_owner_id</code></td><td><code>varchar</code> FK</td><td>NO</td><td></td></tr>
+    <tr><td><code>requester_id</code></td><td><code>varchar</code> FK</td><td>NO</td><td></td></tr>
+    <tr><td><code>decided_by</code></td><td><code>varchar</code> FK</td><td>YES</td><td></td></tr>
+    <tr><td><code>message</code></td><td><code>text</code></td><td>NO</td><td></td></tr>
+    <tr><td><code>status</code></td><td><code>enum</code></td><td>NO</td><td><code>pending</code> | <code>approved</code> | <code>rejected</code> | <code>cancelled</code></td></tr>
+    <tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td>NO</td><td></td></tr>
+  </tbody>
+</table>
+
+<h2>9. post_reports</h2>
+<p class="note">M:N bridge; unique constraint on (<code>post_id</code>, <code>reporter_id</code>).</p>
+<table>
+  <thead>
+    <tr><th>Column</th><th>Type</th><th>Null</th><th>Notes</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>id</code></td><td><code>varchar</code> PK</td><td>NO</td><td>Doc id: <code>{postId}_{reporterId}</code></td></tr>
+    <tr><td><code>post_id</code></td><td><code>varchar</code> FK</td><td>NO</td><td></td></tr>
+    <tr><td><code>reporter_id</code></td><td><code>varchar</code> FK</td><td>NO</td><td></td></tr>
+    <tr><td><code>reviewed_by</code></td><td><code>varchar</code> FK</td><td>YES</td><td></td></tr>
+    <tr><td><code>reason</code></td><td><code>enum</code></td><td>NO</td><td><code>inappropriate</code> | <code>offensive</code> | <code>off_topic</code> | <code>other</code></td></tr>
+    <tr><td><code>status</code></td><td><code>enum</code></td><td>NO</td><td><code>pending</code> | <code>dismissed</code> | <code>actioned</code></td></tr>
+    <tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td>NO</td><td></td></tr>
+  </tbody>
+</table>
+
+<h2>10. notifications</h2>
+<table>
+  <thead>
+    <tr><th>Column</th><th>Type</th><th>Null</th><th>Notes</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>id</code></td><td><code>varchar</code> PK</td><td>NO</td><td></td></tr>
+    <tr><td><code>user_id</code></td><td><code>varchar</code> FK</td><td>NO</td><td>Recipient</td></tr>
+    <tr><td><code>actor_id</code></td><td><code>varchar</code> FK</td><td>YES</td><td>Who triggered the alert</td></tr>
+    <tr><td><code>post_id</code></td><td><code>varchar</code> FK</td><td>YES</td><td></td></tr>
+    <tr><td><code>reservation_id</code></td><td><code>varchar</code> FK</td><td>YES</td><td></td></tr>
+    <tr><td><code>type</code></td><td><code>enum</code></td><td>NO</td><td>See NotificationType below</td></tr>
+    <tr><td><code>title</code></td><td><code>varchar</code></td><td>NO</td><td></td></tr>
+    <tr><td><code>body</code></td><td><code>text</code></td><td>NO</td><td></td></tr>
+    <tr><td><code>read</code></td><td><code>boolean</code></td><td>NO</td><td></td></tr>
+    <tr><td><code>link_route</code></td><td><code>varchar</code></td><td>NO</td><td>e.g. <code>/adoption</code></td></tr>
+    <tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td>NO</td><td></td></tr>
+  </tbody>
+</table>
+
+<h3>NotificationType enum</h3>
+<p><code>comment</code> | <code>adoption_request</code> | <code>adoption_approved</code> | <code>adoption_rejected</code> | <code>event_proposal</code> | <code>post_report</code></p>
+
+<h2>11. transactions</h2>
+<table>
+  <thead>
+    <tr><th>Column</th><th>Type</th><th>Null</th><th>Notes</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>id</code></td><td><code>varchar</code> PK</td><td>NO</td><td></td></tr>
+    <tr><td><code>actor_id</code></td><td><code>varchar</code> FK</td><td>NO</td><td></td></tr>
+    <tr><td><code>type</code></td><td><code>varchar</code></td><td>NO</td><td>e.g. POST_CREATE, RESERVATION_APPROVE</td></tr>
+    <tr><td><code>outcome</code></td><td><code>enum</code></td><td>NO</td><td><code>COMMITTED</code> | <code>ROLLED_BACK</code></td></tr>
+    <tr><td><code>message</code></td><td><code>text</code></td><td>NO</td><td></td></tr>
+    <tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td>NO</td><td></td></tr>
+  </tbody>
+</table>
+
+<h2>12. transaction_entities</h2>
+<p class="note">Composite primary key — documents touched by an audit transaction.</p>
+<table>
+  <thead>
+    <tr><th>Column</th><th>Type</th><th>Null</th><th>Notes</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>transaction_id</code></td><td><code>varchar</code> PK, FK</td><td>NO</td><td></td></tr>
+    <tr><td><code>collection_name</code></td><td><code>varchar</code> PK</td><td>NO</td><td>Firestore collection</td></tr>
+    <tr><td><code>doc_id</code></td><td><code>varchar</code> PK</td><td>NO</td><td>Document ID</td></tr>
+  </tbody>
+</table>
+<p class="note">In Firestore: embedded <code>entities: { collection, docId }[]</code> on the transaction log.</p>
+
+<hr />
+
+<h2>Firestore collection mapping</h2>
+<table>
+  <thead>
+    <tr><th>Collection</th><th>Primary key</th><th>ERD entity</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>users</code></td><td><code>id</code></td><td>users</td></tr>
+    <tr><td><code>user_emails</code></td><td><code>slug</code></td><td>user_emails</td></tr>
+    <tr><td><code>posts</code></td><td><code>id</code></td><td>posts (+ denormalized pet/event fields)</td></tr>
+    <tr><td><code>comments</code></td><td><code>id</code></td><td>comments</td></tr>
+    <tr><td><code>messages</code></td><td><code>id</code></td><td>messages (+ embedded attachments)</td></tr>
+    <tr><td><code>reservations</code></td><td><code>id</code></td><td>reservations</td></tr>
+    <tr><td><code>notifications</code></td><td><code>id</code></td><td>notifications</td></tr>
+    <tr><td><code>post_reports</code></td><td><code>id</code></td><td>post_reports</td></tr>
+    <tr><td><code>transactions</code></td><td><code>id</code></td><td>transactions (+ entities)</td></tr>
+  </tbody>
+</table>
+
+<p class="meta" style="margin-top: 2em;">Generated from <code>docs/animal-care-erd.mmd</code> and application models. See also <code>ACID.md</code> and <code>docs/animal-care-erd.jpg</code>.</p>
+
+</body>
+</html>
